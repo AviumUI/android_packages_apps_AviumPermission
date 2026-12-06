@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL" />
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES_FULL" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.QUERY_USERS" />
     <uses-permission android:name="android.permission.MODIFY_QUIET_MODE" />
     <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
@@ -41,6 +42,10 @@
         <activity android:name=".ui.sensor.SensorPermissionsActivity"
             android:exported="true"
             android:label="@string/sensor_permissions_title"
+            android:theme="@style/Theme.SystemUIEX.Settings" />
+        <activity android:name=".ui.sensor.SensorBlockAppSelectorActivity"
+            android:exported="false"
+            android:label="@string/disable_sensor_apps_title"
             android:theme="@style/Theme.SystemUIEX.Settings" />
         <provider android:name=".store.LaunchGrantProvider"
             android:authorities="org.avium.permission.launchgrants"

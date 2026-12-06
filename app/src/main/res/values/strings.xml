@@ -1,7 +1,21 @@
 <resources>
     <string name="app_name">Avium Permission</string>
     <string name="sensor_permissions_title">Sensor permissions</string>
-    <string name="sensor_permissions_summary">Review sensor access granted to installed apps</string>
+    <string name="sensor_permissions_summary">Manage sensor blocking and sensor access granted to apps</string>
+    <string name="sensor_block_section_title">Sensor blocking</string>
+    <string name="sensor_runtime_section_title">Sensor runtime permissions</string>
+    <string name="disable_sensor_title">Disable sensors for 7 seconds when app starts</string>
+    <string name="disable_sensor_switch_summary">Temporarily disable sensors when apps start</string>
+    <string name="disable_sensor_apps_title">Select apps</string>
+    <string name="disable_sensor_summary_none">Click to select apps</string>
+    <string name="disable_sensor_summary_selected">%d apps selected</string>
+    <string name="disable_sensor_summary_breakdown">%1$d apps selected (%2$d first 7s, %3$d always)</string>
+    <string name="sensor_mode_1_title">Block first 7s</string>
+    <string name="sensor_mode_1_summary">Only block sensors for the first 7 seconds after app comes to foreground</string>
+    <string name="sensor_mode_2_title">Block always</string>
+    <string name="sensor_mode_2_summary">Always block sensors when app is in foreground</string>
+    <string name="sensor_mode_tab_count">%1$s (%2$d)</string>
+    <string name="disable_sensor_save_failed">Could not save sensor control setting. Try again.</string>
     <string name="sensor_permissions_loading">Loading installed apps...</string>
     <string name="sensor_permission_body">Body sensors</string>
     <string name="sensor_permission_body_background">Background body sensors</string>

@@ -14,7 +14,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.drawable.Drawable
@@ -28,14 +27,16 @@ import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,11 +46,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -68,7 +67,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -87,8 +85,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.avium.appselector.AppProfileTab
+import org.avium.appselector.AppSelectionBehavior
+import org.avium.appselector.AppSelectorConfig
+import org.avium.appselector.AppSelectorRepository
+import org.avium.appselector.AppSelectorScreen
+import org.avium.appselector.AppSelectorStyle
+import org.avium.appselector.SelectableApp
 import org.avium.permission.R
 import org.avium.permission.store.LaunchGrantKey
 import org.avium.permission.store.LaunchGrantProviderClient
@@ -104,7 +108,6 @@ import org.avium.permission.ui.compose.SettingsSwitchItem
 import org.avium.permission.ui.compose.animateSettingsItem
 import org.avium.permission.ui.compose.cardPositionFor
 import org.json.JSONObject
-import java.text.Collator
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.Executors
@@ -122,16 +125,14 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         val search: String,
     )
 
-    private data class AppCandidate(
+    private data class PickedRuleApp(
+        val selectionKey: String,
         val packageName: String,
         val userId: Int,
-        val uid: Int,
         val label: String,
         val spaceLabel: String,
-        val icon: Drawable?,
     ) {
         val displayTitle: String get() = "$label · $spaceLabel"
-        val searchText: String get() = "$label $packageName $spaceLabel"
     }
 
     private enum class AddRuleStep {
@@ -143,7 +144,6 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var generation = 0
-    private var appsGeneration = 0
     private var started = false
     private var owner = 0
 
@@ -158,10 +158,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     private var showClearAllDialog by mutableStateOf(false)
 
     private var addRuleStep by mutableStateOf<AddRuleStep?>(null)
-    private var addRuleApps by mutableStateOf<List<AppCandidate>?>(null)
-    private var addRuleLoadingApps by mutableStateOf(false)
-    private var addRuleSource by mutableStateOf<AppCandidate?>(null)
-    private var addRuleTarget by mutableStateOf<AppCandidate?>(null)
+    private var addRuleSource by mutableStateOf<PickedRuleApp?>(null)
+    private var addRuleTarget by mutableStateOf<PickedRuleApp?>(null)
     private var addRulePolicy by mutableStateOf(LaunchGrantKey.DECISION_ALLOW)
 
     private val observer = object : ContentObserver(handler) {
@@ -208,8 +206,6 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                     revokeGroupTarget = revokeGroupTarget,
                     showClearAllDialog = showClearAllDialog,
                     addRuleStep = addRuleStep,
-                    addRuleApps = addRuleApps,
-                    addRuleLoadingApps = addRuleLoadingApps,
                     addRuleSource = addRuleSource,
                     addRuleTarget = addRuleTarget,
                     addRulePolicy = addRulePolicy,
@@ -224,13 +220,15 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                     },
                     onOpenAddRule = { openAddRuleFlow() },
                     onDismissAddRule = { dismissAddRuleFlow() },
-                    onPickAddRuleSource = { candidate ->
-                        addRuleSource = candidate
+                    onPickAddRuleSource = { picked ->
+                        val resolved = toPickedRuleApp(picked) ?: return@AppLaunchGrantsScreen
+                        addRuleSource = resolved
                         addRuleTarget = null
                         addRuleStep = AddRuleStep.TARGET
                     },
-                    onPickAddRuleTarget = { candidate ->
-                        addRuleTarget = candidate
+                    onPickAddRuleTarget = { picked ->
+                        val resolved = toPickedRuleApp(picked) ?: return@AppLaunchGrantsScreen
+                        addRuleTarget = resolved
                         addRulePolicy = LaunchGrantKey.DECISION_ALLOW
                         addRuleStep = AddRuleStep.POLICY
                     },
@@ -313,7 +311,6 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     override fun onStop() {
         started = false
         generation++
-        appsGeneration++
         clearVisibleState()
         contentResolver.unregisterContentObserver(observer)
         contentResolver.unregisterContentObserver(toggleObserver)
@@ -338,8 +335,6 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         revokeGroupTarget = null
         showClearAllDialog = false
         dismissAddRuleFlow()
-        addRuleApps = null
-        addRuleLoadingApps = false
         loaded = false
         rows = null
     }
@@ -378,66 +373,23 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         addRuleTarget = null
         addRulePolicy = LaunchGrantKey.DECISION_ALLOW
         addRuleStep = AddRuleStep.SOURCE
-        loadInstalledAppsForPicker()
     }
 
-    private fun loadInstalledAppsForPicker() {
-        val revision = ++appsGeneration
-        addRuleLoadingApps = true
-        val appContext = applicationContext
-        worker.execute {
-            val apps = try {
-                val users = appContext.getSystemService(UserManager::class.java)
-                val hostPm = appContext.packageManager
-                val collator = Collator.getInstance()
-                val collected = ArrayList<AppCandidate>()
-                for (profile in users.getProfiles(owner)) {
-                    val handle = UserHandle.of(profile.id)
-                    if (!users.isUserUnlocked(handle) || users.isQuietModeEnabled(handle)) continue
-                    val spaceText = spaceDisplay(appContext, users, profile.id)
-                    val userPm = appContext.createContextAsUser(handle, 0).packageManager
-                    val installed = userPm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
-                    for (info in installed) {
-                        if ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0) continue
-                        if (!info.enabled) continue
-                        val label = info.loadLabel(userPm).toString().ifBlank { info.packageName }
-                        val icon = try {
-                            hostPm.getUserBadgedIcon(info.loadIcon(userPm), handle)
-                        } catch (_: Exception) {
-                            null
-                        }
-                        collected.add(
-                            AppCandidate(
-                                packageName = info.packageName,
-                                userId = profile.id,
-                                uid = info.uid,
-                                label = label,
-                                spaceLabel = spaceText,
-                                icon = icon,
-                            ),
-                        )
-                    }
-                }
-                collected.sortedWith(
-                    Comparator { a, b ->
-                        val cmp = collator.compare(a.label, b.label)
-                        if (cmp != 0) cmp else a.userId.compareTo(b.userId)
-                    },
-                )
-            } catch (e: Exception) {
-                android.util.Log.w("AppLaunchGrants", "Unable to load apps for rule picker", e)
-                emptyList()
-            }
-            handler.post {
-                if (started && appsGeneration == revision) {
-                    addRuleApps = apps
-                    addRuleLoadingApps = false
-                }
-            }
-        }
+    private fun toPickedRuleApp(app: SelectableApp): PickedRuleApp? {
+        val userHandle = AppSelectorRepository.resolveUser(applicationContext, app.selectionKey)
+            ?: return null
+        val users = getSystemService(UserManager::class.java)
+        val userId = userHandle.identifier
+        return PickedRuleApp(
+            selectionKey = app.selectionKey,
+            packageName = app.packageName,
+            userId = userId,
+            label = app.appName.ifBlank { app.packageName },
+            spaceLabel = spaceDisplay(applicationContext, users, userId),
+        )
     }
 
-    private fun addRule(source: AppCandidate, target: AppCandidate, decision: String) {
+    private fun addRule(source: PickedRuleApp, target: PickedRuleApp, decision: String) {
         val appContext = applicationContext
         worker.execute {
             val record = LaunchGrantKey.buildAppPairRecord(
@@ -620,10 +572,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         revokeGroupTarget: List<RowItem>?,
         showClearAllDialog: Boolean,
         addRuleStep: AddRuleStep?,
-        addRuleApps: List<AppCandidate>?,
-        addRuleLoadingApps: Boolean,
-        addRuleSource: AppCandidate?,
-        addRuleTarget: AppCandidate?,
+        addRuleSource: PickedRuleApp?,
+        addRuleTarget: PickedRuleApp?,
         addRulePolicy: String,
         onBack: () -> Unit,
         onToggleInterception: (Boolean) -> Unit,
@@ -633,8 +583,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         onSelectPolicyFilter: (String) -> Unit,
         onOpenAddRule: () -> Unit,
         onDismissAddRule: () -> Unit,
-        onPickAddRuleSource: (AppCandidate) -> Unit,
-        onPickAddRuleTarget: (AppCandidate) -> Unit,
+        onPickAddRuleSource: (SelectableApp) -> Unit,
+        onPickAddRuleTarget: (SelectableApp) -> Unit,
         onSelectAddRulePolicy: (String) -> Unit,
         onBackAddRuleStep: () -> Unit,
         onConfirmAddRule: () -> Unit,
@@ -651,11 +601,57 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         val focusManager = LocalFocusManager.current
         val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        val activePickerStep = when (addRuleStep) {
+            AddRuleStep.SOURCE, AddRuleStep.TARGET -> addRuleStep
+            else -> null
+        }
 
-        PermissionSettingsScaffold(
-            title = stringResource(R.string.launch_grants_title),
-            onBack = onBack,
-        ) { padding ->
+        BackHandler(enabled = activePickerStep != null) {
+            onBackAddRuleStep()
+        }
+
+        AnimatedContent(
+            targetState = activePickerStep,
+            transitionSpec = { fadeIn(fastEffects) togetherWith fadeOut(fastEffects) },
+            label = "launchGrantsPickerOverlay",
+        ) { pickerStep ->
+            if (pickerStep != null) {
+                val isSourceStep = pickerStep == AddRuleStep.SOURCE
+                val pickerTitle = stringResource(
+                    if (isSourceStep) R.string.launch_grants_pick_source
+                    else R.string.launch_grants_pick_target,
+                )
+                val excludedKey = if (isSourceStep) null else addRuleSource?.selectionKey
+                val selectorConfig = remember(pickerTitle, excludedKey) {
+                    AppSelectorConfig(
+                        title = pickerTitle,
+                        style = AppSelectorStyle.FULLSCREEN,
+                        behavior = AppSelectionBehavior.SinglePick,
+                        profiles = AppProfileTab.ALL,
+                        showPackageName = true,
+                        showSearchBar = true,
+                        showAlphabetRail = true,
+                        appFilter = excludedKey?.let { key ->
+                            { app -> app.selectionKey != key }
+                        },
+                    )
+                }
+                AppSelectorScreen(
+                    config = selectorConfig,
+                    onAppPicked = { app ->
+                        if (isSourceStep) {
+                            onPickAddRuleSource(app)
+                        } else {
+                            onPickAddRuleTarget(app)
+                        }
+                    },
+                    onClose = onBackAddRuleStep,
+                )
+            } else {
+                PermissionSettingsScaffold(
+                    title = stringResource(R.string.launch_grants_title),
+                    onBack = onBack,
+                ) { padding ->
             if (!loaded) {
                 LazyColumn(
                     modifier = Modifier
@@ -990,6 +986,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                 }
             }
         }
+            }
+        }
 
         if (showPolicyFilterDialog) {
             val options = listOf(
@@ -1038,16 +1036,11 @@ class AppLaunchGrantsActivity : ComponentActivity() {
             )
         }
 
-        if (addRuleStep != null) {
-            AddRuleDialog(
-                step = addRuleStep,
-                apps = addRuleApps,
-                loading = addRuleLoadingApps,
+        if (addRuleStep == AddRuleStep.POLICY) {
+            AddRulePolicyDialog(
                 selectedSource = addRuleSource,
                 selectedTarget = addRuleTarget,
                 selectedPolicy = addRulePolicy,
-                onPickSource = onPickAddRuleSource,
-                onPickTarget = onPickAddRuleTarget,
                 onSelectPolicy = onSelectAddRulePolicy,
                 onBackStep = onBackAddRuleStep,
                 onConfirm = onConfirmAddRule,
@@ -1178,207 +1171,70 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun AddRuleDialog(
-        step: AddRuleStep,
-        apps: List<AppCandidate>?,
-        loading: Boolean,
-        selectedSource: AppCandidate?,
-        selectedTarget: AppCandidate?,
+    private fun AddRulePolicyDialog(
+        selectedSource: PickedRuleApp?,
+        selectedTarget: PickedRuleApp?,
         selectedPolicy: String,
-        onPickSource: (AppCandidate) -> Unit,
-        onPickTarget: (AppCandidate) -> Unit,
         onSelectPolicy: (String) -> Unit,
         onBackStep: () -> Unit,
         onConfirm: () -> Unit,
         onDismiss: () -> Unit,
     ) {
-        var appQuery by remember(step) { mutableStateOf("") }
-        val titleRes = when (step) {
-            AddRuleStep.SOURCE -> R.string.launch_grants_pick_source
-            AddRuleStep.TARGET -> R.string.launch_grants_pick_target
-            AddRuleStep.POLICY -> R.string.launch_grants_pick_policy
-        }
+        val policies = listOf(
+            LaunchGrantKey.DECISION_ALLOW to R.string.launch_grants_policy_allow,
+            LaunchGrantKey.DECISION_DENY to R.string.launch_grants_policy_deny,
+        )
         AlertDialog(
             onDismissRequest = onDismiss,
             title = {
                 HideNonSystemOverlaysInDialog()
-                Text(stringResource(titleRes))
+                Text(stringResource(R.string.launch_grants_pick_policy))
             },
             text = {
-                when (step) {
-                    AddRuleStep.SOURCE, AddRuleStep.TARGET -> {
-                        val candidates = remember(apps, appQuery, step, selectedSource) {
-                            apps.orEmpty().filter { app ->
-                                val notSameCaller = step != AddRuleStep.TARGET ||
-                                    selectedSource == null ||
-                                    app.uid != selectedSource.uid
-                                val matches = appQuery.isBlank() ||
-                                    app.searchText.contains(appQuery.trim(), ignoreCase = true)
-                                notSameCaller && matches
-                            }
-                        }
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = appQuery,
-                                onValueChange = { appQuery = it },
-                                singleLine = true,
-                                placeholder = {
-                                    Text(stringResource(R.string.autostart_filter_hint))
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.Search,
-                                        contentDescription = null,
-                                    )
-                                },
-                                trailingIcon = if (appQuery.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { appQuery = "" }) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Close,
-                                                contentDescription = stringResource(android.R.string.cancel),
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    null
-                                },
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            if (loading) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 20.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    SettingsLoadingIndicator()
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(stringResource(R.string.autostart_loading))
-                                }
-                            } else if (candidates.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.autostart_no_matches),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 16.dp),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = stringResource(
+                            R.string.launch_grants_add_rule_pair_summary,
+                            selectedSource?.displayTitle.orEmpty(),
+                            selectedTarget?.displayTitle.orEmpty(),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    policies.forEach { (decision, labelRes) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selectedPolicy == decision,
+                                    onClick = { onSelectPolicy(decision) },
+                                    role = Role.RadioButton,
                                 )
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 320.dp),
-                                ) {
-                                    items(
-                                        items = candidates,
-                                        key = { "${it.userId}:${it.packageName}" },
-                                    ) { app ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    if (step == AddRuleStep.SOURCE) {
-                                                        onPickSource(app)
-                                                    } else {
-                                                        onPickTarget(app)
-                                                    }
-                                                }
-                                                .padding(vertical = 10.dp, horizontal = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            if (app.icon != null) {
-                                                DrawableImage(
-                                                    drawable = app.icon,
-                                                    contentDescription = null,
-                                                    size = 32.dp,
-                                                )
-                                                Spacer(Modifier.width(12.dp))
-                                            }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = app.label,
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    text = "${app.spaceLabel} · ${app.packageName}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    AddRuleStep.POLICY -> {
-                        val policies = listOf(
-                            LaunchGrantKey.DECISION_ALLOW to R.string.launch_grants_policy_allow,
-                            LaunchGrantKey.DECISION_DENY to R.string.launch_grants_policy_deny,
-                        )
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = stringResource(
-                                    R.string.launch_grants_add_rule_pair_summary,
-                                    selectedSource?.displayTitle.orEmpty(),
-                                    selectedTarget?.displayTitle.orEmpty(),
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selectedPolicy == decision,
+                                onClick = null,
                             )
-                            Spacer(Modifier.height(12.dp))
-                            policies.forEach { (decision, labelRes) ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .selectable(
-                                            selected = selectedPolicy == decision,
-                                            onClick = { onSelectPolicy(decision) },
-                                            role = Role.RadioButton,
-                                        )
-                                        .padding(vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    RadioButton(
-                                        selected = selectedPolicy == decision,
-                                        onClick = null,
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                }
-                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
                         }
                     }
                 }
             },
-            dismissButton = if (step == AddRuleStep.SOURCE) {
-                null
-            } else {
-                {
-                    TextButton(onClick = onBackStep) {
-                        Text(stringResource(R.string.launch_grants_back_step))
-                    }
+            dismissButton = {
+                TextButton(onClick = onBackStep) {
+                    Text(stringResource(R.string.launch_grants_back_step))
                 }
             },
             confirmButton = {
-                if (step == AddRuleStep.POLICY) {
-                    TextButton(onClick = onConfirm) {
-                        Text(stringResource(R.string.launch_grants_save_rule))
-                    }
-                } else {
-                    TextButton(onClick = onDismiss) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.launch_grants_save_rule))
                 }
             },
         )

@@ -16,6 +16,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +35,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -68,8 +70,13 @@ class SensorPermissionsActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private var generation = 0
+    private var blockToggleGeneration = 0
     private var resumed = false
     private var userId = 0
+
+    private var sensorBlockEnabled by mutableStateOf(false)
+    private var sensorBlockSaving by mutableStateOf(false)
+    private var sensorBlockApps by mutableStateOf<Map<String, String>>(emptyMap())
 
     private var loading by mutableStateOf(true)
     private var rows by mutableStateOf<List<AppRow>?>(null)
@@ -81,20 +88,35 @@ class SensorPermissionsActivity : ComponentActivity() {
         }
     }
 
+    private val sensorBlockObserver = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            if (resumed) refreshSensorBlockState()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         title = getString(R.string.sensor_permissions_title)
         window.addSystemFlags(WindowManager.LayoutParams.SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS)
         userId = UserHandle.myUserId()
+        sensorBlockEnabled = SensorBlockStore.isEnabled()
+        sensorBlockApps = SensorBlockStore.loadAppConfigs(applicationContext)
 
         setContent {
             AviumPermissionTheme {
                 SensorPermissionsScreen(
+                    sensorBlockEnabled = sensorBlockEnabled,
+                    sensorBlockSaving = sensorBlockSaving,
+                    sensorBlockApps = sensorBlockApps,
                     loading = loading,
                     rows = rows,
                     pendingChanges = pendingChanges,
                     onBack = { finish() },
+                    onToggleSensorBlock = { enabled -> toggleSensorBlock(enabled) },
+                    onOpenSensorBlockApps = {
+                        startActivity(Intent(this, SensorBlockAppSelectorActivity::class.java))
+                    },
                     onTogglePermission = { packageName, permissionName, grant ->
                         togglePermission(packageName, permissionName, grant)
                     },
@@ -116,6 +138,12 @@ class SensorPermissionsActivity : ComponentActivity() {
             },
             Context.RECEIVER_EXPORTED,
         )
+        contentResolver.registerContentObserver(
+            SensorBlockStore.blacklistUri,
+            false,
+            sensorBlockObserver,
+        )
+        refreshSensorBlockState()
         refresh()
     }
 
@@ -124,12 +152,52 @@ class SensorPermissionsActivity : ComponentActivity() {
         generation++
         pendingChanges = emptyMap()
         unregisterReceiver(packageReceiver)
+        contentResolver.unregisterContentObserver(sensorBlockObserver)
         super.onPause()
     }
 
     override fun onDestroy() {
         worker.shutdownNow()
         super.onDestroy()
+    }
+
+    private fun refreshSensorBlockState() {
+        val revision = blockToggleGeneration
+        val appContext = applicationContext
+        worker.execute {
+            val enabled = SensorBlockStore.isEnabled()
+            val configs = SensorBlockStore.loadAppConfigs(appContext)
+            handler.post {
+                if (!resumed || blockToggleGeneration != revision) return@post
+                sensorBlockEnabled = enabled
+                sensorBlockApps = configs
+            }
+        }
+    }
+
+    private fun toggleSensorBlock(enabled: Boolean) {
+        if (sensorBlockSaving) return
+        val previous = sensorBlockEnabled
+        val revision = ++blockToggleGeneration
+        sensorBlockEnabled = enabled
+        sensorBlockSaving = true
+        worker.execute {
+            val saved = SensorBlockStore.setEnabled(enabled)
+            handler.post {
+                if (blockToggleGeneration == revision) {
+                    sensorBlockSaving = false
+                }
+                if (!resumed) return@post
+                if (!saved && blockToggleGeneration == revision) {
+                    sensorBlockEnabled = previous
+                    Toast.makeText(
+                        this@SensorPermissionsActivity,
+                        R.string.disable_sensor_save_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun refresh() {
@@ -247,13 +315,34 @@ class SensorPermissionsActivity : ComponentActivity() {
 
     @Composable
     private fun SensorPermissionsScreen(
+        sensorBlockEnabled: Boolean,
+        sensorBlockSaving: Boolean,
+        sensorBlockApps: Map<String, String>,
         loading: Boolean,
         rows: List<AppRow>?,
         pendingChanges: Map<String, Boolean>,
         onBack: () -> Unit,
+        onToggleSensorBlock: (Boolean) -> Unit,
+        onOpenSensorBlockApps: () -> Unit,
         onTogglePermission: (String, String, Boolean) -> Unit,
     ) {
         val showStatus = (loading && rows == null) || rows.isNullOrEmpty()
+        val mode1Count = remember(sensorBlockApps) {
+            sensorBlockApps.values.count { it == SensorBlockStore.MODE_FIRST_7_SECONDS }
+        }
+        val mode2Count = remember(sensorBlockApps) {
+            sensorBlockApps.values.count { it == SensorBlockStore.MODE_ALWAYS }
+        }
+        val sensorBlockAppsSummary = when {
+            sensorBlockApps.isEmpty() -> stringResource(R.string.disable_sensor_summary_none)
+            mode1Count > 0 && mode2Count > 0 -> stringResource(
+                R.string.disable_sensor_summary_breakdown,
+                sensorBlockApps.size,
+                mode1Count,
+                mode2Count,
+            )
+            else -> stringResource(R.string.disable_sensor_summary_selected, sensorBlockApps.size)
+        }
         PermissionSettingsScaffold(
             title = stringResource(R.string.sensor_permissions_title),
             onBack = onBack,
@@ -264,6 +353,52 @@ class SensorPermissionsActivity : ComponentActivity() {
                     .padding(padding),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             ) {
+                item(key = "section_sensor_block") {
+                    SettingsSectionHeader(
+                        title = stringResource(R.string.sensor_block_section_title),
+                        modifier = animateSettingsItem(),
+                    )
+                }
+                item(key = "disable_sensor_toggle") {
+                    Box(
+                        modifier = animateSettingsItem(
+                            Modifier
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 2.dp),
+                        ),
+                    ) {
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.disable_sensor_title),
+                            summary = stringResource(R.string.disable_sensor_switch_summary),
+                            checked = sensorBlockEnabled,
+                            enabled = !sensorBlockSaving,
+                            position = SettingsCardPosition.First,
+                            onCheckedChange = onToggleSensorBlock,
+                        )
+                    }
+                }
+                item(key = "disable_sensor_apps") {
+                    Box(
+                        modifier = animateSettingsItem(
+                            Modifier.padding(horizontal = 16.dp),
+                        ),
+                    ) {
+                        SettingsPreferenceItem(
+                            title = stringResource(R.string.disable_sensor_apps_title),
+                            summary = sensorBlockAppsSummary,
+                            enabled = sensorBlockEnabled,
+                            position = SettingsCardPosition.Last,
+                            onClick = onOpenSensorBlockApps,
+                        )
+                    }
+                }
+
+                item(key = "section_runtime_permissions") {
+                    SettingsSectionHeader(
+                        title = stringResource(R.string.sensor_runtime_section_title),
+                        modifier = animateSettingsItem(),
+                    )
+                }
                 item(key = "header_explanation") {
                     Box(
                         modifier = animateSettingsItem(

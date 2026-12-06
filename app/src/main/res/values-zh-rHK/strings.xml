@@ -2,7 +2,21 @@
 <resources>
     <string name="app_name">Avium Permission</string>
     <string name="sensor_permissions_title">感應器權限</string>
-    <string name="sensor_permissions_summary">檢視及管理已安裝應用程式的感應器存取權限</string>
+    <string name="sensor_permissions_summary">管理應用程式感應器攔截及已安裝應用程式的感應器存取權限</string>
+    <string name="sensor_block_section_title">感應器攔截控制</string>
+    <string name="sensor_runtime_section_title">感應器執行階段權限</string>
+    <string name="disable_sensor_title">應用開啟時停用感應器 7 秒</string>
+    <string name="disable_sensor_switch_summary">應用啟動時暫時停用感應器</string>
+    <string name="disable_sensor_apps_title">選擇應用</string>
+    <string name="disable_sensor_summary_none">點按以選擇應用</string>
+    <string name="disable_sensor_summary_selected">已選擇 %d 個應用</string>
+    <string name="disable_sensor_summary_breakdown">已選擇 %1$d 個應用（前 7 秒 %2$d，始終攔截 %3$d）</string>
+    <string name="sensor_mode_1_title">僅攔截前7秒</string>
+    <string name="sensor_mode_1_summary">僅在應用程式切換到前景後的前7秒內攔截感應器</string>
+    <string name="sensor_mode_2_title">始終攔截</string>
+    <string name="sensor_mode_2_summary">應用程式在前景時始終攔截感應器</string>
+    <string name="sensor_mode_tab_count">%1$s（%2$d）</string>
+    <string name="disable_sensor_save_failed">無法儲存感應器控制設定，請重試。</string>
     <string name="sensor_permissions_loading">正在載入已安裝的應用程式...</string>
     <string name="sensor_permission_body">身體感應器</string>
     <string name="sensor_permission_body_background">背景身體感應器</string>

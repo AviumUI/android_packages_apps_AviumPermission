@@ -1,7 +1,21 @@
 <resources>
     <string name="app_name">Avium Permission</string>
     <string name="sensor_permissions_title">传感器权限</string>
-    <string name="sensor_permissions_summary">查看和管理已安装应用的传感器访问权限</string>
+    <string name="sensor_permissions_summary">管理应用传感器拦截与已安装应用的传感器访问权限</string>
+    <string name="sensor_block_section_title">传感器拦截控制</string>
+    <string name="sensor_runtime_section_title">传感器运行时权限</string>
+    <string name="disable_sensor_title">应用开启时禁用传感器 7 秒</string>
+    <string name="disable_sensor_switch_summary">应用启动时临时禁用传感器</string>
+    <string name="disable_sensor_apps_title">选择应用</string>
+    <string name="disable_sensor_summary_none">点击选择应用</string>
+    <string name="disable_sensor_summary_selected">已选择 %d 个应用</string>
+    <string name="disable_sensor_summary_breakdown">已选择 %1$d 个应用（前 7 秒 %2$d，始终拦截 %3$d）</string>
+    <string name="sensor_mode_1_title">仅拦截前7秒</string>
+    <string name="sensor_mode_1_summary">仅在应用切换到前台后的前7秒内拦截传感器</string>
+    <string name="sensor_mode_2_title">始终拦截</string>
+    <string name="sensor_mode_2_summary">应用在前台时始终拦截传感器</string>
+    <string name="sensor_mode_tab_count">%1$s（%2$d）</string>
+    <string name="disable_sensor_save_failed">无法保存传感器控制设置，请重试。</string>
     <string name="sensor_permissions_loading">正在加载已安装的应用...</string>
     <string name="sensor_permission_body">身体传感器</string>
     <string name="sensor_permission_body_background">后台身体传感器</string>

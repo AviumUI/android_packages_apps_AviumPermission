@@ -9,7 +9,10 @@ android_app {
     privileged: true,
     required: ["privapp_whitelist_org.avium.permission"],
     static_libs: [
+        "AviumAppSelector",
         "kotlin-stdlib",
+        "kotlinx_coroutines_android",
+        "androidx.core_core-ktx",
         "androidx.activity_activity-compose",
         "androidx.compose.animation_animation",
         "androidx.compose.runtime_runtime",
@@ -19,6 +22,7 @@ android_app {
         "androidx.compose.ui_ui",
         "androidx.compose.ui_ui-graphics",
         "androidx.compose.material3_material3",
+        "androidx.lifecycle_lifecycle-runtime-ktx",
         "androidx.lifecycle_lifecycle-viewmodel",
     ],
     optimize: {
