@@ -28,14 +28,16 @@ import android.os.UserHandle
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
@@ -81,11 +83,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -100,6 +105,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import org.avium.permission.R
 import org.avium.permission.ui.approval.LaunchGrantText
 import org.avium.permission.ui.compose.AviumPermissionTheme
@@ -522,8 +530,32 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         val defaultSpatialFloat = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val defaultSpatialOffset = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         val transition = rememberTransition(visibleState, label = "approvalVisibility")
+        val backScope = rememberCoroutineScope()
+        val backProgress = remember { Animatable(0f) }
+        var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+        val maxBackShiftPx = with(LocalDensity.current) { 18.dp.toPx() }
 
-        BackHandler(enabled = !replied, onBack = onDeny)
+        PredictiveBackHandler(enabled = !replied) { progressFlow: Flow<BackEventCompat> ->
+            try {
+                progressFlow.collect { event ->
+                    val p = event.progress.coerceIn(0f, 1f)
+                    backSwipeEdge = event.swipeEdge
+                    backProgress.snapTo(p)
+                    if (!isDestroyed) {
+                        window.setDimAmount(BACKDROP_DIM_AMOUNT * (1f - p * 0.45f))
+                    }
+                }
+                onDeny()
+            } catch (_: CancellationException) {
+                backScope.launch {
+                    backProgress.animateTo(0f, animationSpec = fastSpatialFloat) {
+                        if (!isDestroyed && !this@AppLaunchApprovalActivity.replied) {
+                            window.setDimAmount(BACKDROP_DIM_AMOUNT * (1f - value * 0.45f))
+                        }
+                    }
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -545,6 +577,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 exit = fadeOut(fastEffects) +
                     scaleOut(targetScale = 0.94f, animationSpec = fastSpatialFloat),
             ) {
+                val p = backProgress.value
+                val shiftSign = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                 // Matches AOSP PermissionController's PermissionGrantDialogMaterial3 surface.
                 Surface(
                     shape = RoundedCornerShape(28.dp),
@@ -552,6 +586,13 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     tonalElevation = 6.dp,
                     shadowElevation = 12.dp,
                     modifier = Modifier
+                        .graphicsLayer {
+                            val scale = 1f - p * 0.08f
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - p * 0.25f
+                            translationX = shiftSign * p * maxBackShiftPx
+                        }
                         .padding(horizontal = 24.dp, vertical = 24.dp)
                         .widthIn(min = 280.dp, max = 380.dp)
                         .fillMaxWidth()
