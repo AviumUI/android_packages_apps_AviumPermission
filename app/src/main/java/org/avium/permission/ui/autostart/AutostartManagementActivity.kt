@@ -72,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import org.avium.app.AutostartManager
 import org.avium.permission.R
 import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
@@ -84,6 +85,7 @@ import org.avium.permission.ui.compose.SettingsSectionHeader
 import org.avium.permission.ui.compose.SettingsSwitchItem
 import org.avium.permission.ui.compose.animateSettingsItem
 import org.avium.permission.ui.compose.cardPositionFor
+import org.avium.provider.SettingsExt
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -220,7 +222,13 @@ class AutostartManagementActivity : ComponentActivity() {
 
     private fun loadApps(context: Context): List<AppRow> {
         val pm = context.packageManager
-        val blocked = readBlockedPackages(context, UserHandle.myUserId())
+        val userId = UserHandle.myUserId()
+        val autostartManager = context.getSystemService(AutostartManager::class.java)
+        val blocked = if (autostartManager == null) {
+            readBlockedPackages(context, userId)
+        } else {
+            emptyMap()
+        }
         val bootPackages = listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED)
             .flatMap {
                 pm.queryBroadcastReceivers(
@@ -234,18 +242,24 @@ class AutostartManagementActivity : ComponentActivity() {
         return pm.getInstalledApplications(0).asSequence()
             .filter {
                 !it.isSystemApp && !it.isUpdatedSystemApp && it.enabled &&
-                    it.packageName in bootPackages
+                    it.packageName in bootPackages &&
+                    autostartManager?.isPackageProtected(it.packageName, userId) != true
             }
             .mapNotNull { app ->
                 try {
                     val signer = appSigner(pm, app.packageName)
-                    val stored = blocked[app.packageName]
+                    val allowed = if (autostartManager != null) {
+                        !autostartManager.isAutostartBlocked(app.packageName, userId)
+                    } else {
+                        val stored = blocked[app.packageName]
+                        stored != "*" && (signer.isEmpty() || stored != signer)
+                    }
                     AppRow(
                         packageName = app.packageName,
                         label = app.loadLabel(pm).toString(),
                         icon = app.loadIcon(pm),
                         signer = signer,
-                        allowed = stored != "*" && (signer.isEmpty() || stored != signer),
+                        allowed = allowed,
                     )
                 } catch (_: PackageManager.NameNotFoundException) {
                     null
@@ -259,20 +273,26 @@ class AutostartManagementActivity : ComponentActivity() {
         if (app.packageName in saving) return
         saving = saving + (app.packageName to allowed)
         val appContext = applicationContext
+        val userId = UserHandle.myUserId()
         worker.execute {
             val saved = try {
                 val pm = appContext.packageManager
                 val current = pm.getApplicationInfo(app.packageName, 0)
                 check(!current.isSystemApp && !current.isUpdatedSystemApp && current.enabled)
                 check(app.signer.isNotEmpty() && appSigner(pm, app.packageName) == app.signer)
-                val updated = readBlockedPackages(appContext, UserHandle.myUserId())
-                if (allowed) updated.remove(app.packageName) else updated[app.packageName] = app.signer
-                Settings.Secure.putStringForUser(
-                    appContext.contentResolver,
-                    AUTOSTART_BLOCKED_PACKAGES,
-                    JSONObject(updated as Map<*, *>).toString(),
-                    UserHandle.myUserId(),
-                )
+                val autostartManager = appContext.getSystemService(AutostartManager::class.java)
+                if (autostartManager != null) {
+                    autostartManager.setAutostartBlocked(app.packageName, !allowed, userId)
+                } else {
+                    val updated = readBlockedPackages(appContext, userId)
+                    if (allowed) updated.remove(app.packageName) else updated[app.packageName] = app.signer
+                    Settings.Secure.putStringForUser(
+                        appContext.contentResolver,
+                        AUTOSTART_BLOCKED_PACKAGES,
+                        JSONObject(updated as Map<*, *>).toString(),
+                        userId,
+                    )
+                }
             } catch (_: RuntimeException) {
                 false
             } catch (_: PackageManager.NameNotFoundException) {
@@ -619,6 +639,7 @@ class AutostartManagementActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val AUTOSTART_BLOCKED_PACKAGES = "avium_autostart_blocked_packages"
+        private const val AUTOSTART_BLOCKED_PACKAGES =
+            SettingsExt.Secure.AVIUM_AUTOSTART_BLOCKED_PACKAGES
     }
 }
