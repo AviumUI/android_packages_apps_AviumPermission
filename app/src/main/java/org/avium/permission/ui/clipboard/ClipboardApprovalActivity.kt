@@ -93,6 +93,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.avium.app.ClipboardAccessManager
 import org.avium.permission.R
+import org.avium.permission.store.PermissionPromptControlConfig
 import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
 import java.util.concurrent.Executors
@@ -171,6 +172,7 @@ class ClipboardApprovalActivity : ComponentActivity() {
             },
         )
         val animateEntrance = savedInstanceState == null
+        val promptLevel = PermissionPromptControlConfig.getClipboardPromptLevel(this)
 
         setContent {
             AviumPermissionTheme {
@@ -183,6 +185,7 @@ class ClipboardApprovalActivity : ComponentActivity() {
                     titleText = titleText,
                     descriptionText = descriptionText,
                     tempDurationMinutes = tempDurationMinutes,
+                    promptLevel = promptLevel,
                     onSelectPolicy = { mode -> applyDecision(mode) },
                     onDismiss = { dismissWithoutGrant() },
                 )
@@ -327,6 +330,7 @@ class ClipboardApprovalActivity : ComponentActivity() {
         titleText: AnnotatedString,
         descriptionText: String,
         tempDurationMinutes: Int,
+        promptLevel: Int,
         onSelectPolicy: (Int) -> Unit,
         onDismiss: () -> Unit,
     ) {
@@ -502,21 +506,37 @@ class ClipboardApprovalActivity : ComponentActivity() {
                         }
 
                         // AOSP PermissionController Expressive stacked grouped buttons
-                        val options = listOf(
-                            ClipboardAccessManager.MODE_ALLOW_ALWAYS to
-                                stringResource(R.string.clipboard_policy_allow_always),
-                            ClipboardAccessManager.MODE_ALLOW_FOREGROUND to
-                                stringResource(R.string.clipboard_policy_allow_foreground),
-                            ClipboardAccessManager.MODE_ALLOW_TEMPORARY to
-                                stringResource(
-                                    R.string.clipboard_policy_allow_temporary_minutes,
-                                    tempDurationMinutes,
-                                ),
-                            ClipboardAccessManager.MODE_DENY_ONCE to
-                                stringResource(R.string.clipboard_policy_deny_once),
-                            ClipboardAccessManager.MODE_DENY_ALWAYS to
-                                stringResource(R.string.clipboard_policy_deny_always),
-                        )
+                        val options = buildList {
+                            if (promptLevel >= PermissionPromptControlConfig.LEVEL_FULL) {
+                                add(
+                                    ClipboardAccessManager.MODE_ALLOW_ALWAYS to
+                                        stringResource(R.string.clipboard_policy_allow_always),
+                                )
+                            }
+                            add(
+                                ClipboardAccessManager.MODE_ALLOW_FOREGROUND to
+                                    stringResource(R.string.clipboard_policy_allow_foreground),
+                            )
+                            if (promptLevel >= PermissionPromptControlConfig.LEVEL_STANDARD) {
+                                add(
+                                    ClipboardAccessManager.MODE_ALLOW_TEMPORARY to
+                                        stringResource(
+                                            R.string.clipboard_policy_allow_temporary_minutes,
+                                            tempDurationMinutes,
+                                        ),
+                                )
+                            }
+                            add(
+                                ClipboardAccessManager.MODE_DENY_ONCE to
+                                    stringResource(R.string.clipboard_policy_deny_once),
+                            )
+                            if (promptLevel >= PermissionPromptControlConfig.LEVEL_FULL) {
+                                add(
+                                    ClipboardAccessManager.MODE_DENY_ALWAYS to
+                                        stringResource(R.string.clipboard_policy_deny_always),
+                                )
+                            }
+                        }
 
                         Column(
                             modifier = Modifier

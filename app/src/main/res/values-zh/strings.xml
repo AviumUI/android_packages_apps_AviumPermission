@@ -89,12 +89,14 @@
     <string name="app_launch_choose_app">选择应用和空间</string>
     <string name="app_launch_another_app">另一个应用</string>
     <string name="app_launch_choose_after_approval">允许后选择要打开的应用和空间。“始终允许”仅适用于最终选择。</string>
+    <string name="app_launch_choose_after_approval_minimal">允许后选择要打开的应用和空间。</string>
     <string name="cannot_launch_app">无法启动此应用</string>
     <string name="profile_main">主空间</string>
     <string name="profile_work">工作资料</string>
     <string name="profile_clone">应用分身</string>
     <string name="profile_private">隐私空间</string>
     <string name="launch_grants_approval_scope">“始终允许”或“始终拒绝”仅记住所选应用和空间的此类请求：%1$s。链接规则仅覆盖此协议和主机，不包含其他主机。可在“设置 - 应用”中管理或撤销。</string>
+    <string name="launch_grants_approval_scope_allow_only">“始终允许”仅记住所选应用和空间的此类请求：%1$s。链接规则仅覆盖此协议和主机，不包含其他主机。可在“设置 - 应用”中管理或撤销。</string>
     <string name="autostart_title">自启动管理</string>
     <string name="autostart_summary">选择允许接收开机广播的用户安装应用</string>
     <string name="autostart_apps">用户安装的应用</string>

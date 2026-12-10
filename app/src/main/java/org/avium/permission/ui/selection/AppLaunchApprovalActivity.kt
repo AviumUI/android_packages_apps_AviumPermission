@@ -109,6 +109,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.avium.permission.R
+import org.avium.permission.store.PermissionPromptControlConfig
 import org.avium.permission.ui.approval.LaunchGrantText
 import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
@@ -341,6 +342,10 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             respond(0, request.approvalAction)
         }
 
+        val promptLevel = PermissionPromptControlConfig.getLaunchPromptLevel(this)
+        val allowAlwaysEnabled = promptLevel >= PermissionPromptControlConfig.LEVEL_STANDARD
+        val alwaysDenyEnabled = promptLevel >= PermissionPromptControlConfig.LEVEL_FULL
+
         val single = candidates.size == 1
         val sourceName = intent.getCharSequenceExtra("source")?.toString()
             ?.takeIf { it.isNotBlank() }
@@ -356,18 +361,33 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         val destinationText = if (single) {
             candidates[0].displayLabel
         } else {
-            getString(R.string.app_launch_choose_after_approval)
+            getString(
+                if (allowAlwaysEnabled) {
+                    R.string.app_launch_choose_after_approval
+                } else {
+                    R.string.app_launch_choose_after_approval_minimal
+                },
+            )
         }
         val detailIcon = if (single) candidates[0].icon else sourceIcon()
-        val scopeText = intent.getStringExtra("grantScope")?.let { raw ->
-            try {
-                val scopeObj = JSONObject(raw)
-                getString(
-                    R.string.launch_grants_approval_scope,
-                    LaunchGrantText.scope(this, scopeObj),
-                )
-            } catch (_: JSONException) {
-                null
+        val scopeText = if (!allowAlwaysEnabled && !alwaysDenyEnabled) {
+            null
+        } else {
+            intent.getStringExtra("grantScope")?.let { raw ->
+                try {
+                    val scopeObj = JSONObject(raw)
+                    val scopeResId = if (alwaysDenyEnabled) {
+                        R.string.launch_grants_approval_scope
+                    } else {
+                        R.string.launch_grants_approval_scope_allow_only
+                    }
+                    getString(
+                        scopeResId,
+                        LaunchGrantText.scope(this, scopeObj),
+                    )
+                } catch (_: JSONException) {
+                    null
+                }
             }
         }
         val animateEntrance = savedInstanceState == null && !replied
@@ -384,6 +404,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     titleText = titleText,
                     destinationText = destinationText,
                     scopeText = scopeText,
+                    showAllowAlways = allowAlwaysEnabled,
+                    showAlwaysDeny = alwaysDenyEnabled,
                     onDeny = { respond(-1, ACTION_DENY, animateExit = true) },
                     onAlwaysDeny = {
                         if (replied || request.approvalAction != ACTION_DENY) return@AppLaunchApprovalOverlay
@@ -512,6 +534,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         titleText: AnnotatedString,
         destinationText: String,
         scopeText: String?,
+        showAllowAlways: Boolean,
+        showAlwaysDeny: Boolean,
         onDeny: () -> Unit,
         onAlwaysDeny: () -> Unit,
         onApprove: (Int) -> Unit,
@@ -620,6 +644,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                                 titleText = titleText,
                                 destinationText = destinationText,
                                 scopeText = scopeText,
+                                showAllowAlways = showAllowAlways,
+                                showAlwaysDeny = showAlwaysDeny,
                                 onAllowOnce = { onApprove(ACTION_ALLOW_ONCE) },
                                 onAllowAlways = { onApprove(ACTION_ALLOW_ALWAYS) },
                                 onDeny = onDeny,
@@ -650,6 +676,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         titleText: AnnotatedString,
         destinationText: String,
         scopeText: String?,
+        showAllowAlways: Boolean,
+        showAlwaysDeny: Boolean,
         onAllowOnce: () -> Unit,
         onAllowAlways: () -> Unit,
         onDeny: () -> Unit,
@@ -768,18 +796,22 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     text = stringResource(R.string.app_launch_allow_once),
                     onClick = onAllowOnce,
                 )
-                PermissionGrantActionButton(
-                    text = stringResource(R.string.app_launch_allow_always),
-                    onClick = onAllowAlways,
-                )
+                if (showAllowAlways) {
+                    PermissionGrantActionButton(
+                        text = stringResource(R.string.app_launch_allow_always),
+                        onClick = onAllowAlways,
+                    )
+                }
                 PermissionGrantActionButton(
                     text = stringResource(R.string.app_launch_deny),
                     onClick = onDeny,
                 )
-                PermissionGrantActionButton(
-                    text = stringResource(R.string.app_launch_deny_always),
-                    onClick = onAlwaysDeny,
-                )
+                if (showAlwaysDeny) {
+                    PermissionGrantActionButton(
+                        text = stringResource(R.string.app_launch_deny_always),
+                        onClick = onAlwaysDeny,
+                    )
+                }
             }
         }
     }
