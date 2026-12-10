@@ -90,12 +90,14 @@
     <string name="app_launch_choose_app">選擇應用程式與空間</string>
     <string name="app_launch_another_app">另一個應用程式</string>
     <string name="app_launch_choose_after_approval">允許後選擇要開啟的應用程式與空間。「一律允許」僅適用於最終選擇。</string>
+    <string name="app_launch_choose_after_approval_minimal">允許後選擇要開啟的應用程式與空間。</string>
     <string name="cannot_launch_app">無法啟動此應用程式</string>
     <string name="profile_main">主空間</string>
     <string name="profile_work">工作設定檔</string>
     <string name="profile_clone">應用程式分身</string>
     <string name="profile_private">私人空間</string>
     <string name="launch_grants_approval_scope">「一律允許」或「一律拒絕」僅記住所選應用程式與空間的此類要求：%1$s。連結規則僅涵蓋此通訊協定與主機，不包含其他主機。可在「設定 - 應用程式」中管理或撤銷。</string>
+    <string name="launch_grants_approval_scope_allow_only">「一律允許」僅記住所選應用程式與空間的此類要求：%1$s。連結規則僅涵蓋此通訊協定與主機，不包含其他主機。可在「設定 - 應用程式」中管理或撤銷。</string>
     <string name="autostart_title">自動啟動管理</string>
     <string name="autostart_summary">選擇允許接收開機廣播的使用者安裝應用程式</string>
     <string name="autostart_apps">使用者安裝的應用程式</string>
