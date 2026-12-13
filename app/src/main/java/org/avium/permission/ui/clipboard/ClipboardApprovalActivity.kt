@@ -12,7 +12,6 @@ package org.avium.permission.ui.clipboard
 
 import android.animation.ValueAnimator
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -42,7 +41,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,7 +49,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,7 +92,6 @@ import org.avium.app.ClipboardAccessManager
 import org.avium.permission.R
 import org.avium.permission.store.PermissionPromptControlConfig
 import org.avium.permission.ui.compose.AviumPermissionTheme
-import org.avium.permission.ui.compose.DrawableImage
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -162,15 +158,8 @@ class ClipboardApprovalActivity : ComponentActivity() {
             return
         }
 
-        val (appLabel, appIcon) = resolveAppInfo(targetPackage, targetUserId)
+        val appLabel = resolveAppLabel(targetPackage, targetUserId)
         val titleText = buildPromptTitle(appLabel, targetOp)
-        val descriptionText = getString(
-            if (targetOp == ClipboardAccessManager.OP_READ) {
-                R.string.clipboard_prompt_read_desc
-            } else {
-                R.string.clipboard_prompt_write_desc
-            },
-        )
         val animateEntrance = savedInstanceState == null
         val promptLevel = PermissionPromptControlConfig.getClipboardPromptLevel(this)
 
@@ -180,10 +169,7 @@ class ClipboardApprovalActivity : ComponentActivity() {
                     animateEntrance = animateEntrance,
                     dismissing = decided,
                     op = targetOp,
-                    appLabel = appLabel,
-                    appIcon = appIcon,
                     titleText = titleText,
-                    descriptionText = descriptionText,
                     tempDurationMinutes = tempDurationMinutes,
                     promptLevel = promptLevel,
                     onSelectPolicy = { mode -> applyDecision(mode) },
@@ -214,20 +200,17 @@ class ClipboardApprovalActivity : ComponentActivity() {
         }
     }
 
-    private fun resolveAppInfo(packageName: String, userId: Int): Pair<String, Drawable?> {
+    private fun resolveAppLabel(packageName: String, userId: Int): String {
         return try {
             val handle = UserHandle.of(userId)
             val userContext = createContextAsUser(handle, 0)
             val pm = userContext.packageManager
             val info = pm.getApplicationInfo(packageName, 0)
-            val label = pm.getApplicationLabel(info).toString().ifBlank { packageName }
-            val rawIcon = pm.getApplicationIcon(info)
-            val badgedIcon = packageManager.getUserBadgedIcon(rawIcon, handle)
-            label to badgedIcon
+            pm.getApplicationLabel(info).toString().ifBlank { packageName }
         } catch (_: PackageManager.NameNotFoundException) {
-            packageName to null
+            packageName
         } catch (_: RuntimeException) {
-            packageName to null
+            packageName
         }
     }
 
@@ -325,10 +308,7 @@ class ClipboardApprovalActivity : ComponentActivity() {
         animateEntrance: Boolean,
         dismissing: Boolean,
         op: Int,
-        appLabel: String,
-        appIcon: Drawable?,
         titleText: AnnotatedString,
-        descriptionText: String,
         tempDurationMinutes: Int,
         promptLevel: Int,
         onSelectPolicy: (Int) -> Unit,
@@ -466,42 +446,6 @@ class ClipboardApprovalActivity : ComponentActivity() {
                                 textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (appIcon != null) {
-                                        DrawableImage(
-                                            drawable = appIcon,
-                                            contentDescription = null,
-                                            size = 22.dp,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    Text(
-                                        text = appLabel,
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = descriptionText,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
 

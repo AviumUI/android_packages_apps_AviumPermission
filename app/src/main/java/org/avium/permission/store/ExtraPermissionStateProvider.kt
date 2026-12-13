@@ -64,7 +64,7 @@ class ExtraPermissionStateProvider : ContentProvider() {
     }
 
     private fun handleAppState(context: Context, key: String?, extras: Bundle?): Bundle? {
-        if (key != KEY_CLIPBOARD_APP) {
+        if (key != KEY_CLIPBOARD_READ && key != KEY_CLIPBOARD_WRITE && key != KEY_CLIPBOARD_APP) {
             return null
         }
         val pkg = extras?.getString(EXTRA_TARGET_PACKAGE)
@@ -106,6 +106,24 @@ class ExtraPermissionStateProvider : ContentProvider() {
                 putBoolean(KEY_VISIBLE, true)
                 putBoolean(KEY_ALLOWED, true)
                 putString(KEY_SUMMARY, context.getString(R.string.clipboard_system_default_allowed))
+            }
+        }
+
+        if (key == KEY_CLIPBOARD_READ || key == KEY_CLIPBOARD_WRITE) {
+            val op = if (key == KEY_CLIPBOARD_READ) {
+                ClipboardAccessManager.OP_READ
+            } else {
+                ClipboardAccessManager.OP_WRITE
+            }
+            val mode = try {
+                manager.getPolicy(pkg, op, userId)
+            } catch (_: RuntimeException) {
+                ClipboardAccessManager.MODE_ASK
+            }
+            return Bundle().apply {
+                putBoolean(KEY_VISIBLE, true)
+                putBoolean(KEY_ALLOWED, isAllowedMode(mode))
+                putString(KEY_SUMMARY, policyLabel(context, mode))
             }
         }
 
@@ -190,6 +208,8 @@ class ExtraPermissionStateProvider : ContentProvider() {
         private const val KEY_ALLOWED = "allowed"
         private const val KEY_SUMMARY = "summary"
         private const val KEY_CLIPBOARD_APP = "avium_clipboard_permission"
+        private const val KEY_CLIPBOARD_READ = "avium_clipboard_read"
+        private const val KEY_CLIPBOARD_WRITE = "avium_clipboard_write"
         private const val KEY_CLIPBOARD_MANAGER = "avium_clipboard_manager"
     }
 }

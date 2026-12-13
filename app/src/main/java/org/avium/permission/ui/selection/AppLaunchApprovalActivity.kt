@@ -358,8 +358,9 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             else getString(R.string.app_launch_another_app)
         }
         val titleText = buildPromptTitle(sourceName, destinationForTitle)
+        val singleTargetSpaceCode = if (single) spaces?.getOrNull(0) ?: 0 else 0
         val destinationText = if (single) {
-            candidates[0].displayLabel
+            if (singleTargetSpaceCode != 0) candidates[0].spaceLabel else null
         } else {
             getString(
                 if (allowAlwaysEnabled) {
@@ -369,7 +370,6 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 },
             )
         }
-        val detailIcon = if (single) candidates[0].icon else sourceIcon()
         val scopeText = if (!allowAlwaysEnabled && !alwaysDenyEnabled) {
             null
         } else {
@@ -399,7 +399,6 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     replied = request.replied,
                     approvalAction = request.approvalAction,
                     candidates = candidates,
-                    detailIcon = detailIcon,
                     isSingleCandidate = single,
                     titleText = titleText,
                     destinationText = destinationText,
@@ -529,10 +528,9 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         replied: Boolean,
         approvalAction: Int,
         candidates: List<CandidateItem>,
-        detailIcon: Drawable?,
         isSingleCandidate: Boolean,
         titleText: AnnotatedString,
-        destinationText: String,
+        destinationText: String?,
         scopeText: String?,
         showAllowAlways: Boolean,
         showAlwaysDeny: Boolean,
@@ -639,7 +637,6 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     ) { isPromptStep ->
                         if (isPromptStep) {
                             ApprovalPromptContent(
-                                detailIcon = detailIcon,
                                 isSingleCandidate = isSingleCandidate,
                                 titleText = titleText,
                                 destinationText = destinationText,
@@ -671,10 +668,9 @@ class AppLaunchApprovalActivity : ComponentActivity() {
      */
     @Composable
     private fun ApprovalPromptContent(
-        detailIcon: Drawable?,
         isSingleCandidate: Boolean,
         titleText: AnnotatedString,
-        destinationText: String,
+        destinationText: String?,
         scopeText: String?,
         showAllowAlways: Boolean,
         showAlwaysDeny: Boolean,
@@ -712,43 +708,32 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(14.dp))
-                if (isSingleCandidate) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
+                if (!destinationText.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    if (isSingleCandidate) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
-                            if (detailIcon != null) {
-                                DrawableImage(
-                                    drawable = detailIcon,
-                                    contentDescription = null,
-                                    size = 22.dp,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                            }
                             Text(
                                 text = destinationText,
                                 textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
                         }
+                    } else {
+                        Text(
+                            text = destinationText,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                } else {
-                    Text(
-                        text = destinationText,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 

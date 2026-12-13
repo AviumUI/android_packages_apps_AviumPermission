@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
     <uses-permission android:name="android.permission.REVOKE_RUNTIME_PERMISSIONS" />
     <uses-permission android:name="android.permission.HIDE_NON_SYSTEM_OVERLAY_WINDOWS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
@@ -178,23 +180,53 @@
         <activity android:name=".ui.clipboard.AppClipboardPermissionActivity"
             android:exported="true"
             android:label="@string/clipboard_permission_title"
-            android:theme="@style/Theme.SystemUIEX.Settings">
+            android:theme="@style/Theme.SystemUIEX.Settings" />
+        <activity-alias
+            android:name=".ui.clipboard.AppClipboardReadPermissionAlias"
+            android:targetActivity=".ui.clipboard.AppClipboardPermissionActivity"
+            android:exported="true"
+            android:label="@string/clipboard_read_label">
             <intent-filter>
                 <action android:name="org.avium.permission.action.EXTRA_APP_PERMISSION" />
             </intent-filter>
             <meta-data
                 android:name="org.avium.permission.key"
-                android:value="avium_clipboard_permission" />
+                android:value="avium_clipboard_read" />
             <meta-data
                 android:name="org.avium.permission.title"
-                android:resource="@string/clipboard_permission_group_label" />
+                android:resource="@string/clipboard_read_label" />
             <meta-data
                 android:name="org.avium.permission.icon"
                 android:resource="@drawable/ic_clipboard_24dp" />
             <meta-data
                 android:name="org.avium.permission.state_authority"
                 android:value="org.avium.permission.extra_state" />
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".ui.clipboard.AppClipboardWritePermissionAlias"
+            android:targetActivity=".ui.clipboard.AppClipboardPermissionActivity"
+            android:exported="true"
+            android:label="@string/clipboard_write_label">
+            <intent-filter>
+                <action android:name="org.avium.permission.action.EXTRA_APP_PERMISSION" />
+            </intent-filter>
+            <meta-data
+                android:name="org.avium.permission.key"
+                android:value="avium_clipboard_write" />
+            <meta-data
+                android:name="org.avium.permission.title"
+                android:resource="@string/clipboard_write_label" />
+            <meta-data
+                android:name="org.avium.permission.icon"
+                android:resource="@drawable/ic_clipboard_24dp" />
+            <meta-data
+                android:name="org.avium.permission.state_authority"
+                android:value="org.avium.permission.extra_state" />
+        </activity-alias>
+        <receiver
+            android:name=".ui.clipboard.ClipboardLiveNotificationReceiver"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS" />
         <provider android:name=".store.ExtraPermissionStateProvider"
             android:authorities="org.avium.permission.extra_state"
             android:exported="true" />
