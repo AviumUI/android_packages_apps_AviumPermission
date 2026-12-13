@@ -10,8 +10,11 @@
  */
 package org.avium.permission.ui.clipboard
 
+import android.content.BroadcastReceiver
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.drawable.Drawable
@@ -100,6 +103,8 @@ class ClipboardLogActivity : ComponentActivity() {
 
     private data class LogEntryItem(
         val id: String,
+        val userId: Int,
+        val spaceLabel: String?,
         val timestampMs: Long,
         val packageName: String,
         val appLabel: String,
@@ -108,7 +113,9 @@ class ClipboardLogActivity : ComponentActivity() {
         val allowed: Boolean,
         val isSystemApp: Boolean,
         val manageable: Boolean,
-    )
+    ) {
+        val appKey: String get() = ClipboardProfileHelper.appKey(userId, packageName)
+    }
 
     private data class LoadedLogs(
         val entries: List<LogEntryItem>,
@@ -120,6 +127,8 @@ class ClipboardLogActivity : ComponentActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var generation = 0
     private var resumed = false
+    private var profileReceiverRegistered = false
+    private val observedResolvers = ArrayList<ContentResolver>()
 
     private var loading by mutableStateOf(false)
     private var loadedLogs by mutableStateOf<LoadedLogs?>(null)
@@ -132,6 +141,16 @@ class ClipboardLogActivity : ComponentActivity() {
     private val settingsObserver = object : ContentObserver(mainHandler) {
         override fun onChange(selfChange: Boolean) {
             if (resumed) refresh()
+        }
+    }
+
+    private val profileReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            loadedLogs = null
+            if (resumed) {
+                reregisterObservers()
+                refresh()
+            }
         }
     }
 
@@ -158,7 +177,7 @@ class ClipboardLogActivity : ComponentActivity() {
                     onBack = { finish() },
                     onFilterChange = { logFilter = it },
                     onClearFilter = { logFilter = LogFilter.ALL },
-                    onOpenAppPermission = { pkg -> openAppClipboardPermission(pkg) },
+                    onOpenAppPermission = { pkg, userId -> openAppClipboardPermission(pkg, userId) },
                     onToggleMenu = { menuExpanded = it },
                     onToggleLogging = { enabled ->
                         menuExpanded = false
@@ -187,11 +206,11 @@ class ClipboardLogActivity : ComponentActivity() {
         }
     }
 
-    private fun openAppClipboardPermission(packageName: String) {
+    private fun openAppClipboardPermission(packageName: String, userId: Int) {
         startActivity(
             Intent(this, AppClipboardPermissionActivity::class.java).apply {
                 putExtra(ClipboardAccessManager.EXTRA_PACKAGE_NAME, packageName)
-                putExtra(ClipboardAccessManager.EXTRA_USER_ID, UserHandle.myUserId())
+                putExtra(ClipboardAccessManager.EXTRA_USER_ID, userId)
             },
         )
     }
@@ -205,16 +224,19 @@ class ClipboardLogActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        listOf(
-            SettingsExt.Secure.AVIUM_CLIPBOARD_LOGGING_ENABLED,
-            SettingsExt.Secure.AVIUM_CLIPBOARD_MANAGED_SYSTEM_APPS,
-        ).forEach { key ->
-            contentResolver.registerContentObserver(
-                Settings.Secure.getUriFor(key),
-                false,
-                settingsObserver,
-            )
-        }
+        registerReceiver(
+            profileReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+                addAction(Intent.ACTION_PROFILE_ACCESSIBLE)
+                addAction(Intent.ACTION_PROFILE_INACCESSIBLE)
+                addAction(Intent.ACTION_PROFILE_REMOVED)
+            },
+            Context.RECEIVER_EXPORTED,
+        )
+        profileReceiverRegistered = true
+        reregisterObservers()
         refresh()
     }
 
@@ -222,8 +244,52 @@ class ClipboardLogActivity : ComponentActivity() {
         resumed = false
         generation++
         menuExpanded = false
-        contentResolver.unregisterContentObserver(settingsObserver)
+        if (profileReceiverRegistered) {
+            profileReceiverRegistered = false
+            try {
+                unregisterReceiver(profileReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        unregisterObservers()
         super.onPause()
+    }
+
+    private fun reregisterObservers() {
+        unregisterObservers()
+        val keys = listOf(
+            SettingsExt.Secure.AVIUM_CLIPBOARD_LOGGING_ENABLED,
+            SettingsExt.Secure.AVIUM_CLIPBOARD_MANAGED_SYSTEM_APPS,
+        )
+        for (profile in ClipboardProfileHelper.activeProfiles(this)) {
+            val resolver = try {
+                if (profile.userId == UserHandle.myUserId()) {
+                    contentResolver
+                } else {
+                    createContextAsUser(profile.userHandle, 0).contentResolver
+                }
+            } catch (_: RuntimeException) {
+                continue
+            }
+            keys.forEach { key ->
+                resolver.registerContentObserver(
+                    Settings.Secure.getUriFor(key),
+                    false,
+                    settingsObserver,
+                )
+            }
+            observedResolvers.add(resolver)
+        }
+    }
+
+    private fun unregisterObservers() {
+        for (resolver in observedResolvers) {
+            try {
+                resolver.unregisterContentObserver(settingsObserver)
+            } catch (_: RuntimeException) {
+            }
+        }
+        observedResolvers.clear()
     }
 
     override fun onDestroy() {
@@ -259,54 +325,85 @@ class ClipboardLogActivity : ComponentActivity() {
     }
 
     private fun loadLogs(context: Context): LoadedLogs {
-        val pm = context.packageManager
-        val userId = UserHandle.myUserId()
+        val ownerId = ClipboardProfileHelper.ownerUserId(context)
+        val profiles = ClipboardProfileHelper.activeProfiles(context)
         val manager = context.getSystemService(ClipboardAccessManager::class.java)
-        val loggingEnabled = manager?.isLoggingEnabled(userId) ?: true
-        val managedSystemApps = manager?.getManagedSystemApps(userId)?.toSet() ?: emptySet()
-        val rawJson = manager?.getAccessLogsJson(userId) ?: "[]"
+        val loggingEnabled = manager?.isLoggingEnabled(ownerId) ?: true
+        val hostPm = context.packageManager
 
-        val appInfoCache = HashMap<String, Triple<String, Drawable?, Boolean>>()
+        val managedSystemApps = HashSet<String>()
         val entries = ArrayList<LogEntryItem>()
-        try {
-            val arr = JSONArray(rawJson)
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val pkg = obj.optString("p")
-                val ts = obj.optLong("t", 0L)
-                val op = obj.optInt("o", 0)
-                if (pkg.isBlank() || ts <= 0L ||
-                    (op != ClipboardAccessManager.OP_READ && op != ClipboardAccessManager.OP_WRITE)
-                ) {
-                    continue
+
+        for (profile in profiles) {
+            val userId = profile.userId
+            val userContext = try {
+                if (userId == UserHandle.myUserId()) {
+                    context
+                } else {
+                    context.createContextAsUser(profile.userHandle, 0)
                 }
-                val allowed = obj.optBoolean("a", true)
-                val isSys = obj.optBoolean("s", false)
-                val cached = appInfoCache.getOrPut(pkg) {
-                    val (label, icon, installed) = resolveAppInfo(pm, pkg)
-                    val exempt = try {
-                        manager?.isCoreExemptPackage(pkg, userId) == true
-                    } catch (_: RuntimeException) {
-                        true
-                    }
-                    Triple(label, icon, installed && !exempt)
-                }
-                entries.add(
-                    LogEntryItem(
-                        id = "$ts-$pkg-$op-$i",
-                        timestampMs = ts,
-                        packageName = pkg,
-                        appLabel = cached.first,
-                        appIcon = cached.second,
-                        op = op,
-                        allowed = allowed,
-                        isSystemApp = isSys,
-                        manageable = cached.third,
-                    ),
-                )
+            } catch (_: RuntimeException) {
+                continue
             }
-        } catch (_: JSONException) {
+            val pm = userContext.packageManager
+            manager?.getManagedSystemApps(userId)?.forEach { pkg ->
+                managedSystemApps.add(ClipboardProfileHelper.appKey(userId, pkg))
+            }
+            val rawJson = manager?.getAccessLogsJson(userId) ?: "[]"
+            val appInfoCache = HashMap<String, Triple<String, Drawable?, Boolean>>()
+            try {
+                val arr = JSONArray(rawJson)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val pkg = obj.optString("p")
+                    val ts = obj.optLong("t", 0L)
+                    val op = obj.optInt("o", 0)
+                    if (pkg.isBlank() || ts <= 0L ||
+                        (op != ClipboardAccessManager.OP_READ && op != ClipboardAccessManager.OP_WRITE)
+                    ) {
+                        continue
+                    }
+                    val allowed = obj.optBoolean("a", true)
+                    val isSys = obj.optBoolean("s", false)
+                    val cached = appInfoCache.getOrPut(pkg) {
+                        val (label, rawIcon, installed) = resolveAppInfo(pm, pkg)
+                        val badgedIcon = if (rawIcon != null && profile.spaceLabel != null) {
+                            try {
+                                hostPm.getUserBadgedIcon(rawIcon, profile.userHandle)
+                            } catch (_: RuntimeException) {
+                                rawIcon
+                            }
+                        } else {
+                            rawIcon
+                        }
+                        val exempt = try {
+                            manager?.isCoreExemptPackage(pkg, userId) == true
+                        } catch (_: RuntimeException) {
+                            true
+                        }
+                        Triple(label, badgedIcon, installed && !exempt)
+                    }
+                    entries.add(
+                        LogEntryItem(
+                            id = "$userId-$ts-$pkg-$op-$i",
+                            userId = userId,
+                            spaceLabel = profile.spaceLabel,
+                            timestampMs = ts,
+                            packageName = pkg,
+                            appLabel = cached.first,
+                            appIcon = cached.second,
+                            op = op,
+                            allowed = allowed,
+                            isSystemApp = isSys,
+                            manageable = cached.third,
+                        ),
+                    )
+                }
+            } catch (_: JSONException) {
+            }
         }
+
+        entries.sortByDescending { it.timestampMs }
 
         return LoadedLogs(
             entries = entries,
@@ -334,16 +431,25 @@ class ClipboardLogActivity : ComponentActivity() {
 
     private fun setLoggingEnabled(enabled: Boolean) {
         val appContext = applicationContext
-        val userId = UserHandle.myUserId()
+        val profiles = ClipboardProfileHelper.activeProfiles(appContext)
         runOnWorker {
-            val ok = try {
-                appContext.getSystemService(ClipboardAccessManager::class.java)
-                    ?.setLoggingEnabled(enabled, userId) == true
+            var allOk = true
+            try {
+                val manager = appContext.getSystemService(ClipboardAccessManager::class.java)
+                if (manager == null) {
+                    allOk = false
+                } else {
+                    for (profile in profiles) {
+                        if (!manager.setLoggingEnabled(enabled, profile.userId)) {
+                            allOk = false
+                        }
+                    }
+                }
             } catch (_: RuntimeException) {
-                false
+                allOk = false
             }
             mainHandler.post {
-                if (!ok) {
+                if (!allOk) {
                     Toast.makeText(appContext, R.string.clipboard_save_failed, Toast.LENGTH_SHORT)
                         .show()
                 }
@@ -354,16 +460,25 @@ class ClipboardLogActivity : ComponentActivity() {
 
     private fun clearLogs() {
         val appContext = applicationContext
-        val userId = UserHandle.myUserId()
+        val profiles = ClipboardProfileHelper.activeProfiles(appContext)
         runOnWorker {
-            val ok = try {
-                appContext.getSystemService(ClipboardAccessManager::class.java)
-                    ?.clearAccessLogs(userId) == true
+            var allOk = true
+            try {
+                val manager = appContext.getSystemService(ClipboardAccessManager::class.java)
+                if (manager == null) {
+                    allOk = false
+                } else {
+                    for (profile in profiles) {
+                        if (!manager.clearAccessLogs(profile.userId)) {
+                            allOk = false
+                        }
+                    }
+                }
             } catch (_: RuntimeException) {
-                false
+                allOk = false
             }
             mainHandler.post {
-                if (!ok) {
+                if (!allOk) {
                     Toast.makeText(appContext, R.string.clipboard_save_failed, Toast.LENGTH_SHORT)
                         .show()
                 }
@@ -411,7 +526,7 @@ class ClipboardLogActivity : ComponentActivity() {
         onBack: () -> Unit,
         onFilterChange: (LogFilter) -> Unit,
         onClearFilter: () -> Unit,
-        onOpenAppPermission: (String) -> Unit,
+        onOpenAppPermission: (String, Int) -> Unit,
         onToggleMenu: (Boolean) -> Unit,
         onToggleLogging: (Boolean) -> Unit,
         onToggleShowAllSystemApps: () -> Unit,
@@ -429,7 +544,7 @@ class ClipboardLogActivity : ComponentActivity() {
                 data.entries
             } else {
                 data.entries.filter { entry ->
-                    !entry.isSystemApp || entry.packageName in data.managedSystemApps
+                    !entry.isSystemApp || entry.appKey in data.managedSystemApps
                 }
             }
         }
@@ -665,8 +780,12 @@ class ClipboardLogActivity : ComponentActivity() {
                             )
                             SettingsCardPosition.Middle -> RoundedCornerShape(4.dp)
                         }
-                        val title = if (entry.isSystemApp) {
-                            "${entry.appLabel} · ${stringResource(R.string.clipboard_system_app_badge)}"
+                        val badges = buildList {
+                            if (!entry.spaceLabel.isNullOrBlank()) add(entry.spaceLabel)
+                            if (entry.isSystemApp) add(stringResource(R.string.clipboard_system_app_badge))
+                        }
+                        val title = if (badges.isNotEmpty()) {
+                            "${entry.appLabel} · ${badges.joinToString(" · ")}"
                         } else {
                             entry.appLabel
                         }
@@ -688,7 +807,9 @@ class ClipboardLogActivity : ComponentActivity() {
                                     .clip(shape)
                                     .then(
                                         if (entry.manageable) {
-                                            Modifier.clickable { onOpenAppPermission(entry.packageName) }
+                                            Modifier.clickable {
+                                                onOpenAppPermission(entry.packageName, entry.userId)
+                                            }
                                         } else {
                                             Modifier
                                         },

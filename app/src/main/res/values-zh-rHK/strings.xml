@@ -227,4 +227,20 @@
     <string name="clipboard_log_op_write">寫入剪貼簿</string>
     <string name="clipboard_prompt_badge_read">讀取剪貼簿</string>
     <string name="clipboard_prompt_badge_write">寫入剪貼簿</string>
+
+    <string name="clipboard_live_notif_channel_name">剪貼簿權限提醒</string>
+    <string name="clipboard_live_notif_channel_desc">應用程式多次要求剪貼簿權限且未選擇時顯示即時通知</string>
+    <string name="clipboard_live_notif_title_read">讀取剪貼簿權限</string>
+    <string name="clipboard_live_notif_title_write">寫入剪貼簿權限</string>
+    <string name="clipboard_live_notif_chip_read">已拒絕讀取</string>
+    <string name="clipboard_live_notif_chip_write">已拒絕寫入</string>
+    <string name="clipboard_live_notif_body_read">系統已拒絕 %1$s 的多次讀取剪貼簿要求</string>
+    <string name="clipboard_live_notif_body_write">系統已拒絕 %1$s 的多次寫入剪貼簿要求</string>
+    <string name="clipboard_live_action_keep_denied">維持拒絕狀態</string>
+    <string name="clipboard_live_action_allow_foreground">僅使用時允許</string>
+    <string name="clipboard_live_action_allow_temporary">允許一段時間</string>
+    <string name="clipboard_live_applied_foreground_read">已允許 %1$s 僅在使用時讀取剪貼簿</string>
+    <string name="clipboard_live_applied_foreground_write">已允許 %1$s 僅在使用時寫入剪貼簿</string>
+    <string name="clipboard_live_applied_temp_read">已允許 %1$s 讀取剪貼簿（%2$d 分鐘）</string>
+    <string name="clipboard_live_applied_temp_write">已允許 %1$s 寫入剪貼簿（%2$d 分鐘）</string>
 </resources>

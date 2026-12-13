@@ -105,6 +105,7 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     private data class AppPermissionState(
         val packageName: String,
         val userId: Int,
+        val spaceLabel: String?,
         val label: String,
         val icon: Drawable?,
         val isSystemApp: Boolean,
@@ -123,6 +124,7 @@ class AppClipboardPermissionActivity : ComponentActivity() {
 
     private var targetPackage: String = ""
     private var targetUserId: Int = UserHandle.myUserId()
+    private var targetOp by mutableStateOf(OP_BOTH)
     private var observedResolver: ContentResolver? = null
     private var loading by mutableStateOf(false)
     private var uiState by mutableStateOf<AppPermissionState?>(null)
@@ -136,19 +138,20 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        title = getString(R.string.clipboard_permission_title)
         window.addSystemFlags(WindowManager.LayoutParams.SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS)
 
         if (!parseTargetFromIntent(intent)) {
             finish()
             return
         }
+        title = getString(titleResForOp(targetOp))
 
         setContent {
             AviumPermissionTheme {
                 AppClipboardPermissionScreen(
                     loading = loading,
                     state = uiState,
+                    targetOp = targetOp,
                     onBack = { finish() },
                     onToggleSystemManaged = { managed -> setSystemAppManaged(managed) },
                     onSelectPolicy = { op, mode, refreshedTemp -> setPolicy(op, mode, refreshedTemp) },
@@ -166,8 +169,9 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (parseTargetFromIntent(intent) && resumed) {
-            refresh()
+        if (parseTargetFromIntent(intent)) {
+            title = getString(titleResForOp(targetOp))
+            if (resumed) refresh()
         }
     }
 
@@ -232,9 +236,26 @@ class AppClipboardPermissionActivity : ComponentActivity() {
             userHandle?.identifier ?: UserHandle.myUserId(),
         )
         val userId = intent.getIntExtra(ClipboardAccessManager.EXTRA_USER_ID, fallbackUserId)
+        val explicitOp = intent.getIntExtra(ClipboardAccessManager.EXTRA_OP, OP_BOTH)
+        val resolvedOp = when {
+            explicitOp == ClipboardAccessManager.OP_READ ||
+                explicitOp == ClipboardAccessManager.OP_WRITE -> explicitOp
+            intent.component?.className?.endsWith(ALIAS_READ_SUFFIX) == true ->
+                ClipboardAccessManager.OP_READ
+            intent.component?.className?.endsWith(ALIAS_WRITE_SUFFIX) == true ->
+                ClipboardAccessManager.OP_WRITE
+            else -> OP_BOTH
+        }
         targetPackage = pkg
         targetUserId = userId
+        targetOp = resolvedOp
         return true
+    }
+
+    private fun titleResForOp(op: Int): Int = when (op) {
+        ClipboardAccessManager.OP_READ -> R.string.clipboard_read_label
+        ClipboardAccessManager.OP_WRITE -> R.string.clipboard_write_label
+        else -> R.string.clipboard_permission_title
     }
 
     private fun refresh() {
@@ -301,10 +322,12 @@ class AppClipboardPermissionActivity : ComponentActivity() {
             ?: 0L
         val tempMinutes = manager?.getTemporaryDurationMinutes(userId)
             ?: ClipboardAccessManager.DEFAULT_TEMP_DURATION_MINUTES
+        val spaceLabel = ClipboardProfileHelper.resolveSpaceLabel(context, userId)
 
         return AppPermissionState(
             packageName = packageName,
             userId = userId,
+            spaceLabel = spaceLabel,
             label = label,
             icon = icon,
             isSystemApp = isSys,
@@ -385,20 +408,23 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     private fun AppClipboardPermissionScreen(
         loading: Boolean,
         state: AppPermissionState?,
+        targetOp: Int,
         onBack: () -> Unit,
         onToggleSystemManaged: (Boolean) -> Unit,
         onSelectPolicy: (Int, Int, Boolean) -> Unit,
         onOpenAllApps: () -> Unit,
         onOpenLogs: () -> Unit,
     ) {
+        val showRead = targetOp != ClipboardAccessManager.OP_WRITE
+        val showWrite = targetOp != ClipboardAccessManager.OP_READ
         val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         val defaultSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
 
         // Tick every 15s only while an active temporary grant is shown so countdown stays live.
         var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val hasActiveTemp = state != null && state.isManaged && (
-            (state.readMode == ClipboardAccessManager.MODE_ALLOW_TEMPORARY && state.readExpiryMs > nowMs) ||
-                (state.writeMode == ClipboardAccessManager.MODE_ALLOW_TEMPORARY && state.writeExpiryMs > nowMs)
+            (showRead && state.readMode == ClipboardAccessManager.MODE_ALLOW_TEMPORARY && state.readExpiryMs > nowMs) ||
+                (showWrite && state.writeMode == ClipboardAccessManager.MODE_ALLOW_TEMPORARY && state.writeExpiryMs > nowMs)
             )
         DisposableEffect(state?.readExpiryMs, state?.writeExpiryMs, hasActiveTemp) {
             nowMs = System.currentTimeMillis()
@@ -417,7 +443,7 @@ class AppClipboardPermissionActivity : ComponentActivity() {
         }
 
         PermissionSettingsScaffold(
-            title = stringResource(R.string.clipboard_permission_title),
+            title = stringResource(titleResForOp(targetOp)),
             onBack = onBack,
         ) { padding ->
             LazyColumn(
@@ -482,6 +508,13 @@ class AppClipboardPermissionActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
+                            if (!app.spaceLabel.isNullOrBlank()) {
+                                HeaderStatusPill(
+                                    text = app.spaceLabel,
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
                             if (app.isSystemApp) {
                                 HeaderStatusPill(
                                     text = stringResource(R.string.clipboard_system_app_badge),
@@ -490,26 +523,38 @@ class AppClipboardPermissionActivity : ComponentActivity() {
                                 )
                             }
                             if (app.isManaged) {
-                                val readEffective = effectiveMode(app.readMode, app.readExpiryMs, nowMs)
-                                val writeEffective = effectiveMode(app.writeMode, app.writeExpiryMs, nowMs)
-                                val (readBg, readFg) = modePillColors(readEffective)
-                                val (writeBg, writeFg) = modePillColors(writeEffective)
-                                HeaderStatusPill(
-                                    text = stringResource(
-                                        R.string.clipboard_header_read_chip,
-                                        shortPolicyLabel(readEffective, app.readExpiryMs, nowMs),
-                                    ),
-                                    containerColor = readBg,
-                                    contentColor = readFg,
-                                )
-                                HeaderStatusPill(
-                                    text = stringResource(
-                                        R.string.clipboard_header_write_chip,
-                                        shortPolicyLabel(writeEffective, app.writeExpiryMs, nowMs),
-                                    ),
-                                    containerColor = writeBg,
-                                    contentColor = writeFg,
-                                )
+                                if (showRead) {
+                                    val readEffective = effectiveMode(app.readMode, app.readExpiryMs, nowMs)
+                                    val (readBg, readFg) = modePillColors(readEffective)
+                                    HeaderStatusPill(
+                                        text = if (showWrite) {
+                                            stringResource(
+                                                R.string.clipboard_header_read_chip,
+                                                shortPolicyLabel(readEffective, app.readExpiryMs, nowMs),
+                                            )
+                                        } else {
+                                            shortPolicyLabel(readEffective, app.readExpiryMs, nowMs)
+                                        },
+                                        containerColor = readBg,
+                                        contentColor = readFg,
+                                    )
+                                }
+                                if (showWrite) {
+                                    val writeEffective = effectiveMode(app.writeMode, app.writeExpiryMs, nowMs)
+                                    val (writeBg, writeFg) = modePillColors(writeEffective)
+                                    HeaderStatusPill(
+                                        text = if (showRead) {
+                                            stringResource(
+                                                R.string.clipboard_header_write_chip,
+                                                shortPolicyLabel(writeEffective, app.writeExpiryMs, nowMs),
+                                            )
+                                        } else {
+                                            shortPolicyLabel(writeEffective, app.writeExpiryMs, nowMs)
+                                        },
+                                        containerColor = writeBg,
+                                        contentColor = writeFg,
+                                    )
+                                }
                             } else {
                                 HeaderStatusPill(
                                     text = stringResource(R.string.clipboard_system_default_allowed),
@@ -579,26 +624,30 @@ class AppClipboardPermissionActivity : ComponentActivity() {
                         exit = fadeOut(fastEffects) + shrinkVertically(defaultSpatial),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            PolicyRadioSection(
-                                header = stringResource(R.string.clipboard_read_access_header),
-                                selectedMode = app.readMode,
-                                expiryMs = app.readExpiryMs,
-                                nowMs = nowMs,
-                                tempDurationMinutes = app.tempDurationMinutes,
-                                onSelect = { mode, refreshed ->
-                                    onSelectPolicy(ClipboardAccessManager.OP_READ, mode, refreshed)
-                                },
-                            )
-                            PolicyRadioSection(
-                                header = stringResource(R.string.clipboard_write_access_header),
-                                selectedMode = app.writeMode,
-                                expiryMs = app.writeExpiryMs,
-                                nowMs = nowMs,
-                                tempDurationMinutes = app.tempDurationMinutes,
-                                onSelect = { mode, refreshed ->
-                                    onSelectPolicy(ClipboardAccessManager.OP_WRITE, mode, refreshed)
-                                },
-                            )
+                            if (showRead) {
+                                PolicyRadioSection(
+                                    header = stringResource(R.string.clipboard_read_access_header),
+                                    selectedMode = app.readMode,
+                                    expiryMs = app.readExpiryMs,
+                                    nowMs = nowMs,
+                                    tempDurationMinutes = app.tempDurationMinutes,
+                                    onSelect = { mode, refreshed ->
+                                        onSelectPolicy(ClipboardAccessManager.OP_READ, mode, refreshed)
+                                    },
+                                )
+                            }
+                            if (showWrite) {
+                                PolicyRadioSection(
+                                    header = stringResource(R.string.clipboard_write_access_header),
+                                    selectedMode = app.writeMode,
+                                    expiryMs = app.writeExpiryMs,
+                                    nowMs = nowMs,
+                                    tempDurationMinutes = app.tempDurationMinutes,
+                                    onSelect = { mode, refreshed ->
+                                        onSelectPolicy(ClipboardAccessManager.OP_WRITE, mode, refreshed)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -855,6 +904,9 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val OP_BOTH = 0
+        private const val ALIAS_READ_SUFFIX = "AppClipboardReadPermissionAlias"
+        private const val ALIAS_WRITE_SUFFIX = "AppClipboardWritePermissionAlias"
         private const val EXTRA_GENERIC_PACKAGE_NAME = "org.avium.permission.extra.PACKAGE_NAME"
         private const val EXTRA_GENERIC_USER_ID = "org.avium.permission.extra.USER_ID"
     }

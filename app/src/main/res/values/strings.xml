@@ -226,4 +226,20 @@
     <string name="clipboard_log_op_write">Write clipboard</string>
     <string name="clipboard_prompt_badge_read">Read access</string>
     <string name="clipboard_prompt_badge_write">Write access</string>
+
+    <string name="clipboard_live_notif_channel_name">Clipboard permission alerts</string>
+    <string name="clipboard_live_notif_channel_desc">Live alerts when repeated unanswered clipboard permission requests are denied</string>
+    <string name="clipboard_live_notif_title_read">Read clipboard permission</string>
+    <string name="clipboard_live_notif_title_write">Write clipboard permission</string>
+    <string name="clipboard_live_notif_chip_read">Read denied</string>
+    <string name="clipboard_live_notif_chip_write">Write denied</string>
+    <string name="clipboard_live_notif_body_read">The system denied repeated clipboard read requests from %1$s.</string>
+    <string name="clipboard_live_notif_body_write">The system denied repeated clipboard write requests from %1$s.</string>
+    <string name="clipboard_live_action_keep_denied">Keep denied</string>
+    <string name="clipboard_live_action_allow_foreground">While using</string>
+    <string name="clipboard_live_action_allow_temporary">Allow temporarily</string>
+    <string name="clipboard_live_applied_foreground_read">Allowed %1$s to read clipboard while using</string>
+    <string name="clipboard_live_applied_foreground_write">Allowed %1$s to write clipboard while using</string>
+    <string name="clipboard_live_applied_temp_read">Allowed %1$s to read clipboard for %2$d min</string>
+    <string name="clipboard_live_applied_temp_write">Allowed %1$s to write clipboard for %2$d min</string>
 </resources>
