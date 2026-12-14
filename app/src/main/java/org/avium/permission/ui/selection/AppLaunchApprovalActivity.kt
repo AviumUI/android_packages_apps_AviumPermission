@@ -109,6 +109,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.avium.permission.R
+import org.avium.permission.store.PermissionPromptControlConfig
 import org.avium.permission.ui.approval.LaunchGrantText
 import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
@@ -341,6 +342,10 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             respond(0, request.approvalAction)
         }
 
+        val promptLevel = PermissionPromptControlConfig.getLaunchPromptLevel(this)
+        val allowAlwaysEnabled = promptLevel >= PermissionPromptControlConfig.LEVEL_STANDARD
+        val alwaysDenyEnabled = promptLevel >= PermissionPromptControlConfig.LEVEL_FULL
+
         val single = candidates.size == 1
         val sourceName = intent.getCharSequenceExtra("source")?.toString()
             ?.takeIf { it.isNotBlank() }
@@ -353,21 +358,36 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             else getString(R.string.app_launch_another_app)
         }
         val titleText = buildPromptTitle(sourceName, destinationForTitle)
+        val singleTargetSpaceCode = if (single) spaces?.getOrNull(0) ?: 0 else 0
         val destinationText = if (single) {
-            candidates[0].displayLabel
+            if (singleTargetSpaceCode != 0) candidates[0].spaceLabel else null
         } else {
-            getString(R.string.app_launch_choose_after_approval)
+            getString(
+                if (allowAlwaysEnabled) {
+                    R.string.app_launch_choose_after_approval
+                } else {
+                    R.string.app_launch_choose_after_approval_minimal
+                },
+            )
         }
-        val detailIcon = if (single) candidates[0].icon else sourceIcon()
-        val scopeText = intent.getStringExtra("grantScope")?.let { raw ->
-            try {
-                val scopeObj = JSONObject(raw)
-                getString(
-                    R.string.launch_grants_approval_scope,
-                    LaunchGrantText.scope(this, scopeObj),
-                )
-            } catch (_: JSONException) {
-                null
+        val scopeText = if (!allowAlwaysEnabled && !alwaysDenyEnabled) {
+            null
+        } else {
+            intent.getStringExtra("grantScope")?.let { raw ->
+                try {
+                    val scopeObj = JSONObject(raw)
+                    val scopeResId = if (alwaysDenyEnabled) {
+                        R.string.launch_grants_approval_scope
+                    } else {
+                        R.string.launch_grants_approval_scope_allow_only
+                    }
+                    getString(
+                        scopeResId,
+                        LaunchGrantText.scope(this, scopeObj),
+                    )
+                } catch (_: JSONException) {
+                    null
+                }
             }
         }
         val animateEntrance = savedInstanceState == null && !replied
@@ -379,11 +399,12 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     replied = request.replied,
                     approvalAction = request.approvalAction,
                     candidates = candidates,
-                    detailIcon = detailIcon,
                     isSingleCandidate = single,
                     titleText = titleText,
                     destinationText = destinationText,
                     scopeText = scopeText,
+                    showAllowAlways = allowAlwaysEnabled,
+                    showAlwaysDeny = alwaysDenyEnabled,
                     onDeny = { respond(-1, ACTION_DENY, animateExit = true) },
                     onAlwaysDeny = {
                         if (replied || request.approvalAction != ACTION_DENY) return@AppLaunchApprovalOverlay
@@ -507,11 +528,12 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         replied: Boolean,
         approvalAction: Int,
         candidates: List<CandidateItem>,
-        detailIcon: Drawable?,
         isSingleCandidate: Boolean,
         titleText: AnnotatedString,
-        destinationText: String,
+        destinationText: String?,
         scopeText: String?,
+        showAllowAlways: Boolean,
+        showAlwaysDeny: Boolean,
         onDeny: () -> Unit,
         onAlwaysDeny: () -> Unit,
         onApprove: (Int) -> Unit,
@@ -615,11 +637,12 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     ) { isPromptStep ->
                         if (isPromptStep) {
                             ApprovalPromptContent(
-                                detailIcon = detailIcon,
                                 isSingleCandidate = isSingleCandidate,
                                 titleText = titleText,
                                 destinationText = destinationText,
                                 scopeText = scopeText,
+                                showAllowAlways = showAllowAlways,
+                                showAlwaysDeny = showAlwaysDeny,
                                 onAllowOnce = { onApprove(ACTION_ALLOW_ONCE) },
                                 onAllowAlways = { onApprove(ACTION_ALLOW_ALWAYS) },
                                 onDeny = onDeny,
@@ -645,11 +668,12 @@ class AppLaunchApprovalActivity : ComponentActivity() {
      */
     @Composable
     private fun ApprovalPromptContent(
-        detailIcon: Drawable?,
         isSingleCandidate: Boolean,
         titleText: AnnotatedString,
-        destinationText: String,
+        destinationText: String?,
         scopeText: String?,
+        showAllowAlways: Boolean,
+        showAlwaysDeny: Boolean,
         onAllowOnce: () -> Unit,
         onAllowAlways: () -> Unit,
         onDeny: () -> Unit,
@@ -684,43 +708,32 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(14.dp))
-                if (isSingleCandidate) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
+                if (!destinationText.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    if (isSingleCandidate) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
                         ) {
-                            if (detailIcon != null) {
-                                DrawableImage(
-                                    drawable = detailIcon,
-                                    contentDescription = null,
-                                    size = 22.dp,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                            }
                             Text(
                                 text = destinationText,
                                 textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
                         }
+                    } else {
+                        Text(
+                            text = destinationText,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                } else {
-                    Text(
-                        text = destinationText,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 
@@ -768,18 +781,22 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     text = stringResource(R.string.app_launch_allow_once),
                     onClick = onAllowOnce,
                 )
-                PermissionGrantActionButton(
-                    text = stringResource(R.string.app_launch_allow_always),
-                    onClick = onAllowAlways,
-                )
+                if (showAllowAlways) {
+                    PermissionGrantActionButton(
+                        text = stringResource(R.string.app_launch_allow_always),
+                        onClick = onAllowAlways,
+                    )
+                }
                 PermissionGrantActionButton(
                     text = stringResource(R.string.app_launch_deny),
                     onClick = onDeny,
                 )
-                PermissionGrantActionButton(
-                    text = stringResource(R.string.app_launch_deny_always),
-                    onClick = onAlwaysDeny,
-                )
+                if (showAlwaysDeny) {
+                    PermissionGrantActionButton(
+                        text = stringResource(R.string.app_launch_deny_always),
+                        onClick = onAlwaysDeny,
+                    )
+                }
             }
         }
     }
