@@ -56,7 +56,9 @@
             android:exported="true"
             android:label="@string/autostart_title"
             android:theme="@style/Theme.SystemUIEX.Settings">
-            <intent-filter>
+            <!-- Hidden in Settings -> Apps by default via disabled aflag until autostart bugs are fixed and tested. -->
+            <intent-filter
+                android:featureFlag="org.avium.permission.flags.enable_autostart_settings_entry">
                 <action android:name="com.android.settings.action.EXTRA_SETTINGS" />
             </intent-filter>
             <meta-data
