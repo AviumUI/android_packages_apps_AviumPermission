@@ -110,7 +110,7 @@
     <string name="profile_work">Work profile</string>
     <string name="profile_clone">Cloned apps</string>
     <string name="profile_private">Private space</string>
-    <string name="launch_grants_approval_scope">Always allow or always deny remembers only this request type for the selected app and space: %1$s. Link rules cover this protocol and host, not other hosts. Manage or revoke them in Avium Permission.</string>
+    <string name="launch_grants_approval_scope">Always allow or always deny remembers only this request type for the selected app and space: %1$s. Link rules cover this protocol and host, not other hosts. Manage or revoke them in Settings &gt; Apps.</string>
     <string name="autostart_status_filter">Show apps</string>
     <string name="autostart_all">All apps</string>
     <string name="autostart_allowed">Allowed</string>
