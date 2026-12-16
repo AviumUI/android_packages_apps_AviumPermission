@@ -168,16 +168,34 @@ class AppClipboardPermissionActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (!parseTargetFromIntent(intent)) {
+            finish()
+            return
+        }
         setIntent(intent)
-        if (parseTargetFromIntent(intent)) {
-            title = getString(titleResForOp(targetOp))
-            if (resumed) refresh()
+        title = getString(titleResForOp(targetOp))
+        if (resumed) {
+            registerSettingsObserver()
+            refresh()
         }
     }
 
     override fun onResume() {
         super.onResume()
         resumed = true
+        registerSettingsObserver()
+        refresh()
+    }
+
+    override fun onPause() {
+        resumed = false
+        generation++
+        unregisterSettingsObserver()
+        super.onPause()
+    }
+
+    private fun registerSettingsObserver() {
+        unregisterSettingsObserver()
         val resolver = try {
             if (targetUserId != UserHandle.myUserId()) {
                 createContextAsUser(UserHandle.of(targetUserId), 0).contentResolver
@@ -199,15 +217,15 @@ class AppClipboardPermissionActivity : ComponentActivity() {
                 settingsObserver,
             )
         }
-        refresh()
     }
 
-    override fun onPause() {
-        resumed = false
-        generation++
-        (observedResolver ?: contentResolver).unregisterContentObserver(settingsObserver)
+    private fun unregisterSettingsObserver() {
+        val resolver = observedResolver ?: return
         observedResolver = null
-        super.onPause()
+        try {
+            resolver.unregisterContentObserver(settingsObserver)
+        } catch (_: RuntimeException) {
+        }
     }
 
     override fun onDestroy() {
@@ -236,6 +254,9 @@ class AppClipboardPermissionActivity : ComponentActivity() {
             userHandle?.identifier ?: UserHandle.myUserId(),
         )
         val userId = intent.getIntExtra(ClipboardAccessManager.EXTRA_USER_ID, fallbackUserId)
+        if (!ClipboardProfileHelper.isAccessibleUser(this, userId)) {
+            return false
+        }
         val explicitOp = intent.getIntExtra(ClipboardAccessManager.EXTRA_OP, OP_BOTH)
         val resolvedOp = when {
             explicitOp == ClipboardAccessManager.OP_READ ||
@@ -284,6 +305,9 @@ class AppClipboardPermissionActivity : ComponentActivity() {
     }
 
     private fun loadAppState(context: Context, packageName: String, userId: Int): AppPermissionState? {
+        if (!ClipboardProfileHelper.isAccessibleUser(context, userId)) {
+            return null
+        }
         val handle = UserHandle.of(userId)
         val userContext = try {
             context.createContextAsUser(handle, 0)

@@ -180,8 +180,12 @@ class ClipboardApprovalActivity : ComponentActivity() {
 
     override fun onStop() {
         mainHandler.removeCallbacks(finishCallback)
-        if (!isChangingConfigurations && !decided) {
-            dismissWithoutGrant(animateExit = false)
+        if (!isChangingConfigurations) {
+            if (!decided) {
+                dismissWithoutGrant(animateExit = false)
+            } else {
+                finishApproval()
+            }
         }
         super.onStop()
     }
@@ -373,8 +377,6 @@ class ClipboardApprovalActivity : ComponentActivity() {
                 exit = fadeOut(fastEffects) +
                     scaleOut(targetScale = 0.94f, animationSpec = fastSpatialFloat),
             ) {
-                val p = backProgress.value
-                val shiftSign = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -382,6 +384,8 @@ class ClipboardApprovalActivity : ComponentActivity() {
                     shadowElevation = 12.dp,
                     modifier = Modifier
                         .graphicsLayer {
+                            val p = backProgress.value
+                            val shiftSign = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                             val scale = 1f - p * 0.08f
                             scaleX = scale
                             scaleY = scale

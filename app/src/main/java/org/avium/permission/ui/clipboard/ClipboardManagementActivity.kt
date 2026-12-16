@@ -118,6 +118,7 @@ class ClipboardManagementActivity : ComponentActivity() {
         val spaceLabel: String?,
         val isClone: Boolean,
         val isPrivate: Boolean,
+        val isWork: Boolean,
         val packageName: String,
         val label: String,
         val icon: Drawable,
@@ -145,6 +146,7 @@ class ClipboardManagementActivity : ComponentActivity() {
         val managedApps: List<ManagedAppRow>,
         val systemCandidates: List<SystemAppCandidate>,
         val managedSystemCount: Int,
+        val hasWorkApps: Boolean,
         val hasCloneApps: Boolean,
         val hasPrivateApps: Boolean,
         val tempDurationMinutes: Int,
@@ -157,6 +159,7 @@ class ClipboardManagementActivity : ComponentActivity() {
         ASK,
         DENIED,
         SYSTEM,
+        WORK,
         CLONE,
         PRIVATE,
     }
@@ -215,7 +218,9 @@ class ClipboardManagementActivity : ComponentActivity() {
                 ClipboardAccessManager.EXTRA_USER_ID,
                 UserHandle.myUserId(),
             )
-            openAppClipboardPermission(deepLinkPkg, deepLinkUser)
+            if (ClipboardProfileHelper.isAccessibleUser(this, deepLinkUser)) {
+                openAppClipboardPermission(deepLinkPkg, deepLinkUser)
+            }
             finish()
             return
         }
@@ -480,6 +485,7 @@ class ClipboardManagementActivity : ComponentActivity() {
                                 spaceLabel = profile.spaceLabel,
                                 isClone = profile.isClone,
                                 isPrivate = profile.isPrivate,
+                                isWork = profile.isWork,
                                 packageName = app.packageName,
                                 label = label,
                                 icon = icon,
@@ -499,6 +505,7 @@ class ClipboardManagementActivity : ComponentActivity() {
                             spaceLabel = profile.spaceLabel,
                             isClone = profile.isClone,
                             isPrivate = profile.isPrivate,
+                            isWork = profile.isWork,
                             packageName = app.packageName,
                             label = label,
                             icon = icon,
@@ -526,6 +533,7 @@ class ClipboardManagementActivity : ComponentActivity() {
             managedApps = managedRows,
             systemCandidates = systemCandidates,
             managedSystemCount = managedRows.count { it.isSystemApp },
+            hasWorkApps = managedRows.any { it.isWork },
             hasCloneApps = managedRows.any { it.isClone },
             hasPrivateApps = managedRows.any { it.isPrivate },
             tempDurationMinutes = tempDuration,
@@ -671,6 +679,7 @@ class ClipboardManagementActivity : ComponentActivity() {
             AppFilter.DENIED -> rMode == ClipboardAccessManager.MODE_DENY_ALWAYS ||
                 wMode == ClipboardAccessManager.MODE_DENY_ALWAYS
             AppFilter.SYSTEM -> row.isSystemApp
+            AppFilter.WORK -> row.isWork
             AppFilter.CLONE -> row.isClone
             AppFilter.PRIVATE -> row.isPrivate
         }
@@ -710,12 +719,14 @@ class ClipboardManagementActivity : ComponentActivity() {
                 AppFilter.ASK to all.count { matchesFilter(it, AppFilter.ASK, now) },
                 AppFilter.DENIED to all.count { matchesFilter(it, AppFilter.DENIED, now) },
                 AppFilter.SYSTEM to all.count { it.isSystemApp },
+                AppFilter.WORK to all.count { it.isWork },
                 AppFilter.CLONE to all.count { it.isClone },
                 AppFilter.PRIVATE to all.count { it.isPrivate },
             )
         }
         val activeFilter = when {
             filter == AppFilter.SYSTEM && (state?.managedSystemCount ?: 0) == 0 -> AppFilter.ALL
+            filter == AppFilter.WORK && state?.hasWorkApps != true -> AppFilter.ALL
             filter == AppFilter.CLONE && state?.hasCloneApps != true -> AppFilter.ALL
             filter == AppFilter.PRIVATE && state?.hasPrivateApps != true -> AppFilter.ALL
             else -> filter
@@ -811,6 +822,9 @@ class ClipboardManagementActivity : ComponentActivity() {
                             add(AppFilter.DENIED to stringResource(R.string.clipboard_filter_denied))
                             if (state.managedSystemCount > 0) {
                                 add(AppFilter.SYSTEM to stringResource(R.string.clipboard_filter_system))
+                            }
+                            if (state.hasWorkApps) {
+                                add(AppFilter.WORK to stringResource(R.string.profile_work))
                             }
                             if (state.hasCloneApps) {
                                 add(AppFilter.CLONE to stringResource(R.string.profile_clone))
