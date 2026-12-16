@@ -135,8 +135,8 @@
     <string name="clipboard_load_failed">Could not load clipboard permissions. Reopen this page to retry.</string>
     <string name="clipboard_empty">No matching apps</string>
     <string name="clipboard_system_app_badge">System app</string>
-    <string name="clipboard_read_label">Read</string>
-    <string name="clipboard_write_label">Write</string>
+    <string name="clipboard_read_label">Read clipboard</string>
+    <string name="clipboard_write_label">Write clipboard</string>
     <string name="clipboard_app_summary_format">Read: %1$s · Write: %2$s</string>
     <string name="clipboard_policy_ask">Ask every time</string>
     <string name="clipboard_policy_allow_always">Always allow</string>

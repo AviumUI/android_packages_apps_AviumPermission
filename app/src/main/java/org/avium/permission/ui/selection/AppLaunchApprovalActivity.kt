@@ -599,8 +599,6 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 exit = fadeOut(fastEffects) +
                     scaleOut(targetScale = 0.94f, animationSpec = fastSpatialFloat),
             ) {
-                val p = backProgress.value
-                val shiftSign = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                 // Matches AOSP PermissionController's PermissionGrantDialogMaterial3 surface.
                 Surface(
                     shape = RoundedCornerShape(28.dp),
@@ -609,6 +607,8 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                     shadowElevation = 12.dp,
                     modifier = Modifier
                         .graphicsLayer {
+                            val p = backProgress.value
+                            val shiftSign = if (backSwipeEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                             val scale = 1f - p * 0.08f
                             scaleX = scale
                             scaleY = scale

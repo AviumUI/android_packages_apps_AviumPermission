@@ -640,8 +640,6 @@ class AppLaunchGrantsActivity : ComponentActivity() {
             label = "launchGrantsPickerOverlay",
         ) { pickerStep ->
             if (pickerStep != null) {
-                val p = pickerBackProgress.value
-                val shiftSign = if (pickerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                 val isSourceStep = pickerStep == AddRuleStep.SOURCE
                 val pickerTitle = stringResource(
                     if (isSourceStep) R.string.launch_grants_pick_source
@@ -666,6 +664,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
+                            val p = pickerBackProgress.value
+                            val shiftSign = if (pickerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
                             val scale = 1f - p * 0.06f
                             scaleX = scale
                             scaleY = scale
