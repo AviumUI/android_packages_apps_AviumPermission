@@ -174,7 +174,7 @@
                 android:resource="@string/clipboard_summary" />
         </activity-alias>
         <activity android:name=".ui.clipboard.ClipboardLogActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/clipboard_log_title"
             android:theme="@style/Theme.SystemUIEX.Settings" />
         <activity android:name=".ui.clipboard.AppClipboardPermissionActivity"

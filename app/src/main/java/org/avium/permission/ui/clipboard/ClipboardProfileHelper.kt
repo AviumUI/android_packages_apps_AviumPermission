@@ -22,6 +22,7 @@ internal data class ClipboardManagedProfile(
     val spaceLabel: String?,
     val isClone: Boolean,
     val isPrivate: Boolean,
+    val isWork: Boolean,
 )
 
 internal object ClipboardProfileHelper {
@@ -36,6 +37,26 @@ internal object ClipboardProfileHelper {
         }
     }
 
+    fun isAccessibleUser(context: Context, targetUserId: Int): Boolean {
+        val myUserId = UserHandle.myUserId()
+        if (targetUserId == myUserId) return true
+        if (targetUserId < 0) return false
+        val um = context.getSystemService(UserManager::class.java) ?: return false
+        val owner = ownerUserId(context)
+        val inProfileGroup = try {
+            um.getProfiles(owner).any { it.id == targetUserId }
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (!inProfileGroup) return false
+        return try {
+            val handle = UserHandle.of(targetUserId)
+            um.isUserUnlocked(targetUserId) && !um.isQuietModeEnabled(handle)
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
     fun activeProfiles(context: Context): List<ClipboardManagedProfile> {
         val owner = ownerUserId(context)
         val um = context.getSystemService(UserManager::class.java)
@@ -46,6 +67,7 @@ internal object ClipboardProfileHelper {
                     spaceLabel = null,
                     isClone = false,
                     isPrivate = false,
+                    isWork = false,
                 ),
             )
 
@@ -59,7 +81,8 @@ internal object ClipboardProfileHelper {
             val isOwner = profile.id == owner
             val isClone = profile.isCloneProfile
             val isPrivate = profile.isPrivateProfile
-            if (!isOwner && !isClone && !isPrivate) {
+            val isWork = profile.isManagedProfile
+            if (!isOwner && !isClone && !isPrivate && !isWork) {
                 continue
             }
             val handle = UserHandle.of(profile.id)
@@ -76,6 +99,7 @@ internal object ClipboardProfileHelper {
             val spaceLabel = when {
                 isClone -> context.getString(R.string.profile_clone)
                 isPrivate -> context.getString(R.string.profile_private)
+                isWork -> context.getString(R.string.profile_work)
                 else -> null
             }
             result.add(
@@ -85,6 +109,7 @@ internal object ClipboardProfileHelper {
                     spaceLabel = spaceLabel,
                     isClone = isClone,
                     isPrivate = isPrivate,
+                    isWork = isWork,
                 ),
             )
         }
@@ -96,15 +121,17 @@ internal object ClipboardProfileHelper {
                     spaceLabel = null,
                     isClone = false,
                     isPrivate = false,
+                    isWork = false,
                 ),
             )
         } else {
             result.sortBy {
                 when {
                     it.userId == owner -> 0
-                    it.isClone -> 1
-                    it.isPrivate -> 2
-                    else -> 3
+                    it.isWork -> 1
+                    it.isClone -> 2
+                    it.isPrivate -> 3
+                    else -> 4
                 }
             }
         }

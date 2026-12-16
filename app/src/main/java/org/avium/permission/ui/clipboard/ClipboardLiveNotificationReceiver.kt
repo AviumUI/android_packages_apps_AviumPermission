@@ -130,19 +130,25 @@ class ClipboardLiveNotificationReceiver : BroadcastReceiver() {
             null,
             context.getString(R.string.clipboard_live_action_keep_denied),
             buildActionPendingIntent(context, ACTION_KEEP_DENIED, packageName, userId, op, tempMinutes, 1),
-        ).build()
+        )
+            .setAuthenticationRequired(true)
+            .build()
 
         val allowForegroundAction = Notification.Action.Builder(
             null,
             context.getString(R.string.clipboard_live_action_allow_foreground),
             buildActionPendingIntent(context, ACTION_ALLOW_FOREGROUND, packageName, userId, op, tempMinutes, 2),
-        ).build()
+        )
+            .setAuthenticationRequired(true)
+            .build()
 
         val allowTemporaryAction = Notification.Action.Builder(
             null,
             context.getString(R.string.clipboard_live_action_allow_temporary),
             buildActionPendingIntent(context, ACTION_ALLOW_TEMPORARY, packageName, userId, op, tempMinutes, 3),
-        ).build()
+        )
+            .setAuthenticationRequired(true)
+            .build()
 
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_clipboard_24dp)
@@ -155,7 +161,7 @@ class ClipboardLiveNotificationReceiver : BroadcastReceiver() {
             .setAutoCancel(false)
             .setShowWhen(true)
             .setCategory(Notification.CATEGORY_STATUS)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setTimeoutAfter(LIVE_NOTIFICATION_TIMEOUT_MS)
             .setContentIntent(contentPi)
             .addAction(keepDeniedAction)
