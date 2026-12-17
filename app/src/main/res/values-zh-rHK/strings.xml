@@ -98,30 +98,8 @@
     <string name="profile_private">私人空間</string>
     <string name="launch_grants_approval_scope">「一律允許」或「一律拒絕」僅記住所選應用程式與空間的此類要求：%1$s。連結規則僅涵蓋此通訊協定與主機，不包含其他主機。可在「設定 - 應用程式」中管理或撤銷。</string>
     <string name="launch_grants_approval_scope_allow_only">「一律允許」僅記住所選應用程式與空間的此類要求：%1$s。連結規則僅涵蓋此通訊協定與主機，不包含其他主機。可在「設定 - 應用程式」中管理或撤銷。</string>
-    <string name="autostart_title">自動啟動管理</string>
-    <string name="autostart_summary">選擇允許接收開機廣播的使用者安裝應用程式</string>
-    <string name="autostart_apps">使用者安裝的應用程式</string>
-    <string name="autostart_filter">篩選應用程式</string>
-    <string name="autostart_filter_hint">應用程式名稱或套件名稱</string>
-    <string name="autostart_no_receivers">沒有使用者安裝的應用程式宣告開機接收器</string>
-    <string name="autostart_no_matches">沒有相符的應用程式</string>
-    <string name="autostart_loading">正在載入已安裝的應用程式...</string>
-    <string name="autostart_load_failed">無法載入已安裝的應用程式，請重新開啟此頁面重試。</string>
-    <string name="autostart_enabled">允許自動啟動</string>
-    <string name="autostart_allowed_summary">允許在此使用者空間接收開機廣播</string>
-    <string name="autostart_blocked_summary">封鎖在此使用者空間接收開機廣播</string>
-    <string name="autostart_restart_notice">此設定僅影響後續開機廣播；應用程式仍可能由其他系統事件啟動。</string>
-    <string name="autostart_save_failed">無法儲存自動啟動設定，請重試。</string>
-    <string name="autostart_signer_unavailable">無法驗證此應用程式的簽章，未封鎖其自動啟動。</string>
-    <string name="autostart_signer_unknown">無法驗證應用程式簽章，目前規則狀態未知。</string>
-    <string name="autostart_status_filter">顯示應用程式</string>
-    <string name="autostart_all">全部應用程式</string>
-    <string name="autostart_allowed">已允許</string>
-    <string name="autostart_blocked">已禁止</string>
-    <string name="autostart_unknown">暫不可管理</string>
-    <string name="autostart_group_count">%1$s（%2$d）</string>
-    <string name="autostart_retry">重新載入</string>
-    <string name="autostart_saving">正在儲存…</string>
+    <string name="apps_load_failed">無法載入已安裝的應用程式，請重新開啟此頁面重試。</string>
+    <string name="permission_group_count">%1$s（%2$d）</string>
 
     <string name="clipboard_title">剪貼簿管理</string>
     <string name="clipboard_summary">管理應用程式讀取與寫入剪貼簿權限並檢視操作日誌</string>
@@ -228,19 +206,4 @@
     <string name="clipboard_prompt_badge_read">讀取剪貼簿</string>
     <string name="clipboard_prompt_badge_write">寫入剪貼簿</string>
 
-    <string name="clipboard_live_notif_channel_name">剪貼簿權限提醒</string>
-    <string name="clipboard_live_notif_channel_desc">應用程式多次要求剪貼簿權限且未選擇時顯示即時通知</string>
-    <string name="clipboard_live_notif_title_read">讀取剪貼簿權限</string>
-    <string name="clipboard_live_notif_title_write">寫入剪貼簿權限</string>
-    <string name="clipboard_live_notif_chip_read">已拒絕讀取</string>
-    <string name="clipboard_live_notif_chip_write">已拒絕寫入</string>
-    <string name="clipboard_live_notif_body_read">系統已拒絕 %1$s 的多次讀取剪貼簿要求</string>
-    <string name="clipboard_live_notif_body_write">系統已拒絕 %1$s 的多次寫入剪貼簿要求</string>
-    <string name="clipboard_live_action_keep_denied">維持拒絕狀態</string>
-    <string name="clipboard_live_action_allow_foreground">僅使用時允許</string>
-    <string name="clipboard_live_action_allow_temporary">允許一段時間</string>
-    <string name="clipboard_live_applied_foreground_read">已允許 %1$s 僅在使用時讀取剪貼簿</string>
-    <string name="clipboard_live_applied_foreground_write">已允許 %1$s 僅在使用時寫入剪貼簿</string>
-    <string name="clipboard_live_applied_temp_read">已允許 %1$s 讀取剪貼簿（%2$d 分鐘）</string>
-    <string name="clipboard_live_applied_temp_write">已允許 %1$s 寫入剪貼簿（%2$d 分鐘）</string>
 </resources>

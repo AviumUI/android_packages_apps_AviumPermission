@@ -1,9 +1,0 @@
-package: "org.avium.permission.flags"
-container: "system_ext"
-
-flag {
-    name: "enable_autostart_settings_entry"
-    namespace: "avium_permission"
-    description: "Show dynamically registered Auto-start management entry in Settings -> Apps. Disabled by default while autostart bugs are being investigated and tested."
-    bug: "0"
-}

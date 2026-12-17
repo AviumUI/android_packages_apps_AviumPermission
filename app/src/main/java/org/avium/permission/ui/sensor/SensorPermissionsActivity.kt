@@ -430,7 +430,7 @@ class SensorPermissionsActivity : ComponentActivity() {
                             } else {
                                 SettingsPreferenceItem(
                                     title = stringResource(
-                                        if (rows == null) R.string.autostart_load_failed
+                                        if (rows == null) R.string.apps_load_failed
                                         else R.string.sensor_permissions_empty
                                     ),
                                     position = SettingsCardPosition.Last,

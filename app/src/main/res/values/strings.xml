@@ -30,22 +30,7 @@
     <string name="launch_grants_interception_enabled_summary">Ask before an app opens another app or external link unless a rule matches</string>
     <string name="launch_grants_interception_disabled_summary">Cross-app launches proceed directly without confirmation</string>
     <string name="launch_grants_toggle_failed">Could not update the interception setting.</string>
-    <string name="autostart_title">Auto-start management</string>
-    <string name="autostart_summary">Choose which installed apps may receive boot broadcasts</string>
-    <string name="autostart_apps">Installed apps</string>
-    <string name="autostart_filter">Filter apps</string>
-    <string name="autostart_filter_hint">App name or package</string>
-    <string name="autostart_no_receivers">No user-installed apps declare boot receivers</string>
-    <string name="autostart_no_matches">No matching apps</string>
-    <string name="autostart_loading">Loading installed apps...</string>
-    <string name="autostart_load_failed">Could not load installed apps. Reopen this page to retry.</string>
-    <string name="autostart_enabled">Allow auto-start</string>
-    <string name="autostart_allowed_summary">May receive boot broadcasts in this user</string>
-    <string name="autostart_blocked_summary">Boot broadcasts are blocked in this user</string>
-    <string name="autostart_restart_notice">This setting applies to future boot broadcasts. An app may still start from other system events.</string>
-    <string name="autostart_save_failed">Could not save the auto-start setting. Try again.</string>
-    <string name="autostart_signer_unavailable">Could not verify this app\'s signature. Auto-start was not blocked.</string>
-    <string name="autostart_signer_unknown">Could not verify the app signature; current rule state is unknown.</string>
+    <string name="apps_load_failed">Could not load installed apps. Reopen this page to retry.</string>
     <string name="launch_grants_explanation">Rules apply only to the selected source, destination, space and request type. Revoking a rule restores the prompt for future requests; an already approved launch is unaffected.</string>
     <string name="launch_grants_migration">Previous app-wide authorizations require confirmation again. Unlock or enable spaces to view their rules.</string>
     <string name="launch_grants_filter">Filter rules</string>
@@ -113,14 +98,7 @@
     <string name="profile_private">Private space</string>
     <string name="launch_grants_approval_scope">Always allow or always deny remembers only this request type for the selected app and space: %1$s. Link rules cover this protocol and host, not other hosts. Manage or revoke them in Settings &gt; Apps.</string>
     <string name="launch_grants_approval_scope_allow_only">Always allow remembers only this request type for the selected app and space: %1$s. Link rules cover this protocol and host, not other hosts. Manage or revoke them in Settings &gt; Apps.</string>
-    <string name="autostart_status_filter">Show apps</string>
-    <string name="autostart_all">All apps</string>
-    <string name="autostart_allowed">Allowed</string>
-    <string name="autostart_blocked">Blocked</string>
-    <string name="autostart_unknown">Unavailable</string>
-    <string name="autostart_group_count">%1$s (%2$d)</string>
-    <string name="autostart_retry">Retry</string>
-    <string name="autostart_saving">Saving…</string>
+    <string name="permission_group_count">%1$s (%2$d)</string>
 
     <string name="clipboard_title">Clipboard management</string>
     <string name="clipboard_summary">Manage app clipboard read and write permissions and view access logs</string>
@@ -227,19 +205,4 @@
     <string name="clipboard_prompt_badge_read">Read access</string>
     <string name="clipboard_prompt_badge_write">Write access</string>
 
-    <string name="clipboard_live_notif_channel_name">Clipboard permission alerts</string>
-    <string name="clipboard_live_notif_channel_desc">Live alerts when repeated unanswered clipboard permission requests are denied</string>
-    <string name="clipboard_live_notif_title_read">Read clipboard permission</string>
-    <string name="clipboard_live_notif_title_write">Write clipboard permission</string>
-    <string name="clipboard_live_notif_chip_read">Read denied</string>
-    <string name="clipboard_live_notif_chip_write">Write denied</string>
-    <string name="clipboard_live_notif_body_read">The system denied repeated clipboard read requests from %1$s.</string>
-    <string name="clipboard_live_notif_body_write">The system denied repeated clipboard write requests from %1$s.</string>
-    <string name="clipboard_live_action_keep_denied">Keep denied</string>
-    <string name="clipboard_live_action_allow_foreground">While using</string>
-    <string name="clipboard_live_action_allow_temporary">Allow temporarily</string>
-    <string name="clipboard_live_applied_foreground_read">Allowed %1$s to read clipboard while using</string>
-    <string name="clipboard_live_applied_foreground_write">Allowed %1$s to write clipboard while using</string>
-    <string name="clipboard_live_applied_temp_read">Allowed %1$s to read clipboard for %2$d min</string>
-    <string name="clipboard_live_applied_temp_write">Allowed %1$s to write clipboard for %2$d min</string>
 </resources>

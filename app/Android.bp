@@ -1,15 +1,3 @@
-aconfig_declarations {
-    name: "aconfig_avium_permission_flags",
-    package: "org.avium.permission.flags",
-    container: "system_ext",
-    srcs: ["aconfig/*.aconfig"],
-}
-
-java_aconfig_library {
-    name: "aconfig_avium_permission_flags_lib",
-    aconfig_declarations: "aconfig_avium_permission_flags",
-}
-
 android_app {
     name: "AviumPermission",
     srcs: ["src/**/*.java", "src/**/*.kt"],
@@ -21,10 +9,6 @@ android_app {
     privileged: true,
     required: [
         "privapp_whitelist_org.avium.permission",
-        "default-permissions_org.avium.permission",
-    ],
-    flags_packages: [
-        "aconfig_avium_permission_flags",
     ],
     static_libs: [
         "AviumAppSelector",
@@ -54,13 +38,5 @@ prebuilt_etc {
     system_ext_specific: true,
     sub_dir: "permissions",
     src: "privapp_whitelist_org.avium.permission.xml",
-    filename_from_src: true,
-}
-
-prebuilt_etc {
-    name: "default-permissions_org.avium.permission",
-    system_ext_specific: true,
-    sub_dir: "default-permissions",
-    src: "default-permissions_org.avium.permission.xml",
     filename_from_src: true,
 }

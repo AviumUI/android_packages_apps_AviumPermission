@@ -937,7 +937,7 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                         item(key = "section:$sourceGroupKey") {
                             SettingsSectionHeader(
                                 title = stringResource(
-                                    R.string.autostart_group_count,
+                                    R.string.permission_group_count,
                                     sourceTitle,
                                     group.size,
                                 ),
