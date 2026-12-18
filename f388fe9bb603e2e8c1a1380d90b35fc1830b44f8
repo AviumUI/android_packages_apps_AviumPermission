@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "1be0bd11_e8a16535",
+        "filename": "app/src/main/java/org/avium/permission/store/ExtraPermissionStateProvider.kt",
+        "patchSetId": 2
+      },
+      "lineNbr": 74,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T07:42:24Z",
+      "side": 1,
+      "message": "`isTrustedCaller()` 放行了 `WRITE_SECURE_SETTINGS`（可经 adb 授予普通三方应用）且 `call()` 清除了调用方身份，此处未校验 `EXTRA_TARGET_USER_ID` 即通过 `createContextAsUser(userId)` 查询包信息与剪贴板策略，允许探测其他用户及已锁定隐私空间。请移除 `WRITE_SECURE_SETTINGS` 放行（或校验跨用户权限）并增加 `ClipboardProfileHelper.isAccessibleUser(context, userId)` 校验。",
+      "revId": "f388fe9bb603e2e8c1a1380d90b35fc1830b44f8",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "2ca457f6_77ff1c86",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLiveNotificationReceiver.kt",
+        "patchSetId": 2
+      },
+      "lineNbr": 40,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T07:42:24Z",
+      "side": 1,
+      "message": "该 Receiver 在 Manifest 中为 `exported\u003d\"true\"` 且仅校验 `WRITE_SECURE_SETTINGS`，此处未校验 `userId` 可访问性即执行 `setPolicy` / `createContextAsUser`，允许持有 `WRITE_SECURE_SETTINGS` 的三方应用绕过锁屏认证篡改任意用户或锁定隐私空间的剪贴板权限。建议将 Receiver 设为 `exported\u003d\"false\"`（`system_server` 与自身 `PendingIntent` 均可发送），并对 `userId` 校验 `ClipboardProfileHelper.isAccessibleUser()`。",
+      "revId": "f388fe9bb603e2e8c1a1380d90b35fc1830b44f8",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
