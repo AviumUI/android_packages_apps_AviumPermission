@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "baa6f71e_dfa087d0",
+        "filename": "app/src/main/AndroidManifest.xml",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T07:42:25Z",
+      "side": 1,
+      "message": "`ClipboardLiveNotificationReceiver` 仍声明为 `android:exported\u003d\"true\"` 且仅受 `WRITE_SECURE_SETTINGS` 保护。由于 `system_server`（`ClipboardAccessService`）与本应用创建的 `PendingIntent` 均可投递至非导出组件，建议改为 `android:exported\u003d\"false\"`；同时一并修补 `ExtraPermissionStateProvider` 的跨用户权限与 `isAccessibleUser` 校验。",
+      "revId": "f361f78a2465695a88c59da4d98bc7951efe94f2",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "4407e99b_3d1a9a14",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLiveNotificationReceiver.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 134,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T07:42:25Z",
+      "side": 1,
+      "message": "仅在通知动作上增加 `setAuthenticationRequired(true)` 无法防止绕过：当前 `ClipboardLiveNotificationReceiver` 仍为 `exported\u003d\"true\"` 且仅受 `WRITE_SECURE_SETTINGS` 保护，且 `onReceive()` 未校验 `ClipboardProfileHelper.isAccessibleUser(appContext, userId)`。持有 `WRITE_SECURE_SETTINGS` 的三方应用可直接发送 `ACTION_ALLOW_FOREGROUND` / `ACTION_ALLOW_TEMPORARY` / `ACTION_SHOW` 广播，绕过锁屏认证并借 `AviumPermission` 特权修改其他用户或已锁定 Private Space 的剪贴板策略。建议将 Receiver 改为 `exported\u003d\"false\"` 并在 `onReceive()` 校验 `isAccessibleUser()`。",
+      "revId": "f361f78a2465695a88c59da4d98bc7951efe94f2",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
