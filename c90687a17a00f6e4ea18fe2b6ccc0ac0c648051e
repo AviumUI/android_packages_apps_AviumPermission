@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8cef839f_242de212",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLiveNotificationReceiver.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 135,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:27Z",
+      "side": 1,
+      "message": "allowForegroundAction 与 allowTemporaryAction 会通过 applyQuickPolicy() 直接授予剪贴板权限，必须调用 setAuthenticationRequired(true) 防止锁屏免解锁授权。",
+      "revId": "c90687a17a00f6e4ea18fe2b6ccc0ac0c648051e",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "87993d23_fe628f86",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLiveNotificationReceiver.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 158,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:27Z",
+      "side": 1,
+      "message": "通知正文包含目标应用名及 Private space 标签，设为 VISIBILITY_PUBLIC 会在锁屏界面泄露隐私空间应用信息，应改为 VISIBILITY_PRIVATE。",
+      "revId": "c90687a17a00f6e4ea18fe2b6ccc0ac0c648051e",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
