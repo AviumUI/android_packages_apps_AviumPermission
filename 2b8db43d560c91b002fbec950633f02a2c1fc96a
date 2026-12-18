@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "9a47bfc3_fd2ab431",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardApprovalActivity.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 195,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:26Z",
+      "side": 1,
+      "message": "上一行已无条件取消 `finishCallback`，但此处仅处理 `!decided` 分支。若在 `applyDecision()` / `dismissWithoutGrant()` 设 `decided \u003d true` 后的 140ms 动画窗口内触发 `onStop()`，`finishApproval()` 将永远不被调用，Activity 残留为不可交互的透明僵尸态。建议在 `!isChangingConfigurations` 分支内对 `decided \u003d\u003d true` 调用 `finishApproval()`（并处理配置变更期间 `decided` 状态）。",
+      "revId": "2b8db43d560c91b002fbec950633f02a2c1fc96a",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
