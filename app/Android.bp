@@ -7,7 +7,9 @@ android_app {
     system_ext_specific: true,
     certificate: "platform",
     privileged: true,
-    required: ["privapp_whitelist_org.avium.permission"],
+    required: [
+        "privapp_whitelist_org.avium.permission",
+    ],
     static_libs: [
         "AviumAppSelector",
         "kotlin-stdlib",

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/clipboard_toast_read_allowed,@string/clipboard_toast_read_denied,@string/clipboard_toast_write_allowed,@string/clipboard_toast_write_denied,@string/clipboard_permission_group_label,@string/clipboard_read_label,@string/clipboard_write_label,@drawable/ic_clipboard_24dp" />

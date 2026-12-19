@@ -26,12 +26,14 @@ import android.os.UserManager
 import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -75,17 +77,24 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import org.avium.appselector.AppProfileTab
 import org.avium.appselector.AppSelectionBehavior
 import org.avium.appselector.AppSelectorConfig
@@ -605,9 +614,24 @@ class AppLaunchGrantsActivity : ComponentActivity() {
             AddRuleStep.SOURCE, AddRuleStep.TARGET -> addRuleStep
             else -> null
         }
+        val pickerBackScope = rememberCoroutineScope()
+        val pickerBackProgress = remember { Animatable(0f) }
+        var pickerBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+        val maxPickerShiftPx = with(LocalDensity.current) { 20.dp.toPx() }
 
-        BackHandler(enabled = activePickerStep != null) {
-            onBackAddRuleStep()
+        PredictiveBackHandler(enabled = activePickerStep != null) { progressFlow: Flow<BackEventCompat> ->
+            try {
+                progressFlow.collect { event ->
+                    pickerBackEdge = event.swipeEdge
+                    pickerBackProgress.snapTo(event.progress.coerceIn(0f, 1f))
+                }
+                pickerBackProgress.snapTo(0f)
+                onBackAddRuleStep()
+            } catch (_: CancellationException) {
+                pickerBackScope.launch {
+                    pickerBackProgress.animateTo(0f, animationSpec = fastSpatial)
+                }
+            }
         }
 
         AnimatedContent(
@@ -636,17 +660,31 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                         },
                     )
                 }
-                AppSelectorScreen(
-                    config = selectorConfig,
-                    onAppPicked = { app ->
-                        if (isSourceStep) {
-                            onPickAddRuleSource(app)
-                        } else {
-                            onPickAddRuleTarget(app)
-                        }
-                    },
-                    onClose = onBackAddRuleStep,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = pickerBackProgress.value
+                            val shiftSign = if (pickerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                            val scale = 1f - p * 0.06f
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - p * 0.15f
+                            translationX = shiftSign * p * maxPickerShiftPx
+                        },
+                ) {
+                    AppSelectorScreen(
+                        config = selectorConfig,
+                        onAppPicked = { app ->
+                            if (isSourceStep) {
+                                onPickAddRuleSource(app)
+                            } else {
+                                onPickAddRuleTarget(app)
+                            }
+                        },
+                        onClose = onBackAddRuleStep,
+                    )
+                }
             } else {
                 PermissionSettingsScaffold(
                     title = stringResource(R.string.launch_grants_title),
@@ -899,7 +937,7 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                         item(key = "section:$sourceGroupKey") {
                             SettingsSectionHeader(
                                 title = stringResource(
-                                    R.string.autostart_group_count,
+                                    R.string.permission_group_count,
                                     sourceTitle,
                                     group.size,
                                 ),

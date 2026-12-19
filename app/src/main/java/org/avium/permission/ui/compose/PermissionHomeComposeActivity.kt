@@ -26,7 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.avium.permission.R
 import org.avium.permission.ui.approval.AppLaunchGrantsActivity
-import org.avium.permission.ui.autostart.AutostartManagementActivity
+import org.avium.permission.ui.clipboard.ClipboardManagementActivity
 import org.avium.permission.ui.sensor.SensorPermissionsActivity
 
 class PermissionHomeComposeActivity : ComponentActivity() {
@@ -61,18 +61,21 @@ internal fun PermissionHomeScreen(open: (Class<out Activity>) -> Unit) {
                         summary = stringResource(R.string.launch_grants_summary),
                         position = SettingsCardPosition.First,
                         onClick = { open(AppLaunchGrantsActivity::class.java) },
-                    )
-                    SettingsPreferenceItem(
-                        title = stringResource(R.string.autostart_title),
-                        summary = stringResource(R.string.autostart_summary),
-                        position = SettingsCardPosition.Middle,
-                        onClick = { open(AutostartManagementActivity::class.java) },
+                        trailing = { SettingsChevronIcon() },
                     )
                     SettingsPreferenceItem(
                         title = stringResource(R.string.sensor_permissions_title),
                         summary = stringResource(R.string.sensor_permissions_summary),
-                        position = SettingsCardPosition.Last,
+                        position = SettingsCardPosition.Middle,
                         onClick = { open(SensorPermissionsActivity::class.java) },
+                        trailing = { SettingsChevronIcon() },
+                    )
+                    SettingsPreferenceItem(
+                        title = stringResource(R.string.clipboard_title),
+                        summary = stringResource(R.string.clipboard_summary),
+                        position = SettingsCardPosition.Last,
+                        onClick = { open(ClipboardManagementActivity::class.java) },
+                        trailing = { SettingsChevronIcon() },
                     )
                 }
             }
