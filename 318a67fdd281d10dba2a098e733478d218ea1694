@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "b96274c1_0b61170b",
+        "filename": "app/src/main/java/org/avium/permission/ui/approval/AppLaunchGrantsActivity.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 578,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:38:16Z",
+      "side": 1,
+      "message": "此处直接累加 LaunchGrantProviderClient.listLogs(appContext, profile.userId).size，未像 AppLaunchLogActivity.loadLogs() 那样按 accessibleUserIds 过滤 callerUserId / targetUserId。由于 owner 用户的 launch_logs 表包含所有空间（含 Private Space）的跳转记录，当 Private Space 锁定时，主页“跳转记录”摘要会泄露已锁定隐私空间的跳转记录数量，且点击进入 AppLaunchLogActivity 后显示的条目数与主页不一致。请按 activeProfiles 计算 accessibleUserIds，仅统计 callerUserId 与 targetUserId 均在 accessibleUserIds 内的记录。",
+      "revId": "318a67fdd281d10dba2a098e733478d218ea1694",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
