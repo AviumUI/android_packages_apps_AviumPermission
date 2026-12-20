@@ -56,6 +56,10 @@
                 android:name="com.android.settings.profile"
                 android:value="primary_profile_only" />
         </activity>
+        <activity android:name=".ui.approval.AppLaunchLogActivity"
+            android:exported="false"
+            android:label="@string/launch_log_title"
+            android:theme="@style/Theme.SystemUIEX.Settings" />
         <activity android:name=".ui.sensor.SensorPermissionsActivity"
             android:exported="true"
             android:label="@string/sensor_permissions_title"

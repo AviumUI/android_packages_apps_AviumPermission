@@ -30,6 +30,7 @@ object LaunchGrantKey {
     const val DECISION_DENY = "deny"
 
     const val SETTING_INTERCEPTION_ENABLED = "avium_app_launch_interception_enabled"
+    const val SETTING_LOGGING_ENABLED = "avium_app_launch_logging_enabled"
     const val SETTING_RULES_MIRROR = "avium_app_launch_rules_v2"
     const val SETTING_LEGACY_GRANTS = "avium_app_launch_grants"
 

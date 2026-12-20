@@ -20,6 +20,7 @@ import org.json.JSONObject
 
 object LaunchGrantProviderClient {
     val uri: Uri = LaunchGrantProvider.PROVIDER_URI
+    val logsUri: Uri = LaunchGrantProvider.LOGS_URI
 
     fun get(context: Context, userId: Int, key: String): JSONObject? = try {
         val raw = context.createContextAsUser(UserHandle.of(userId), 0)
@@ -79,6 +80,51 @@ object LaunchGrantProviderClient {
         false
     }
 
+    fun logEvent(
+        context: Context,
+        userId: Int,
+        callerPackage: String,
+        callerUserId: Int,
+        targetPackage: String,
+        targetUserId: Int,
+        decision: String,
+        source: String,
+        action: String? = null,
+        timestamp: Long = System.currentTimeMillis(),
+    ): Boolean = try {
+        val extras = Bundle().apply {
+            putString("callerPackage", callerPackage)
+            putInt("callerUserId", callerUserId)
+            putString("targetPackage", targetPackage)
+            putInt("targetUserId", targetUserId)
+            putString("decision", decision)
+            putString("source", source)
+            putString("action", action.orEmpty())
+            putLong("timestamp", timestamp)
+        }
+        context.createContextAsUser(UserHandle.of(userId), 0)
+            .contentResolver.call(uri, "logEvent", null, extras)
+            ?.getBoolean("success") == true
+    } catch (_: Exception) {
+        false
+    }
+
+    fun listLogs(context: Context, userId: Int): List<JSONObject> = try {
+        val result = context.createContextAsUser(UserHandle.of(userId), 0)
+            .contentResolver.call(uri, "listLogs", null, null)
+        val logs = JSONArray(result?.getString("logs") ?: "[]")
+        (0 until logs.length()).map { logs.getJSONObject(it) }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    fun clearLogs(context: Context, userId: Int): Boolean = try {
+        context.createContextAsUser(UserHandle.of(userId), 0).contentResolver
+            .call(uri, "clearLogs", null, null)?.getBoolean("success") == true
+    } catch (_: Exception) {
+        false
+    }
+
     fun isInterceptionEnabled(context: Context, userId: Int): Boolean = try {
         Settings.Secure.getIntForUser(
             context.contentResolver,
@@ -94,6 +140,28 @@ object LaunchGrantProviderClient {
         Settings.Secure.putIntForUser(
             context.contentResolver,
             LaunchGrantKey.SETTING_INTERCEPTION_ENABLED,
+            if (enabled) 1 else 0,
+            userId,
+        )
+    } catch (_: Exception) {
+        false
+    }
+
+    fun isLoggingEnabled(context: Context, userId: Int): Boolean = try {
+        Settings.Secure.getIntForUser(
+            context.contentResolver,
+            LaunchGrantKey.SETTING_LOGGING_ENABLED,
+            1,
+            userId,
+        ) != 0
+    } catch (_: Exception) {
+        true
+    }
+
+    fun setLoggingEnabled(context: Context, userId: Int, enabled: Boolean): Boolean = try {
+        Settings.Secure.putIntForUser(
+            context.contentResolver,
+            LaunchGrantKey.SETTING_LOGGING_ENABLED,
             if (enabled) 1 else 0,
             userId,
         )
