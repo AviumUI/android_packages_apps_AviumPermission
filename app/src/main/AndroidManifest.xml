@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.GRANT_RUNTIME_PERMISSIONS" />
     <uses-permission android:name="android.permission.REVOKE_RUNTIME_PERMISSIONS" />
     <uses-permission android:name="android.permission.HIDE_NON_SYSTEM_OVERLAY_WINDOWS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
@@ -294,6 +295,9 @@
                 android:name="org.avium.permission.state_authority"
                 android:value="org.avium.permission.extra_state" />
         </activity-alias>
+        <receiver
+            android:name=".ui.clipboard.ClipboardLiveNotificationReceiver"
+            android:exported="false" />
         <provider android:name=".store.ExtraPermissionStateProvider"
             android:authorities="org.avium.permission.extra_state"
             android:exported="true" />

@@ -205,6 +205,18 @@
     <string name="clipboard_prompt_badge_read">读取剪贴板</string>
     <string name="clipboard_prompt_badge_write">写入剪贴板</string>
 
+    <string name="clipboard_notif_channel_name">剪贴板提示</string>
+    <string name="clipboard_notif_channel_desc">应用多次申请剪贴板权限且未选择时发送剪贴板提示</string>
+    <string name="clipboard_notif_title_read">已阻止 %1$s 读取剪贴板</string>
+    <string name="clipboard_notif_title_write">已阻止 %1$s 写入剪贴板</string>
+    <string name="clipboard_notif_body_read">系统已拒绝 %1$s 的多次读取剪贴板请求。点按查看使用日志或管理权限。</string>
+    <string name="clipboard_notif_body_write">系统已拒绝 %1$s 的多次写入剪贴板请求。点按查看使用日志或管理权限。</string>
+    <string name="clipboard_notif_action_view_logs">查看日志</string>
+    <string name="clipboard_notif_action_manage_permission">管理权限</string>
+    <string name="clipboard_log_app_filter_banner">仅显示 %1$s 的记录</string>
+    <string name="clipboard_log_view_all">查看全部</string>
+    <string name="clipboard_log_app_empty">暂无 %1$s 的剪贴板操作记录</string>
+
     <string name="app_list_title">读取应用列表管理</string>
     <string name="app_list_summary">管理第三方应用读取已安装应用列表，默认隐藏系统与 Lineage 组件</string>
     <string name="app_list_summary_disabled">已关闭 · 第三方应用可正常读取已安装应用列表</string>

@@ -50,9 +50,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,6 +124,9 @@ class ClipboardLogActivity : ComponentActivity() {
         val entries: List<LogEntryItem>,
         val managedSystemApps: Set<String>,
         val loggingEnabled: Boolean,
+        val filterAppLabel: String?,
+        val filterAppManageable: Boolean,
+        val filterUserAccessible: Boolean = true,
     )
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -133,6 +139,8 @@ class ClipboardLogActivity : ComponentActivity() {
     private var loading by mutableStateOf(false)
     private var loadedLogs by mutableStateOf<LoadedLogs?>(null)
     private var logFilter by mutableStateOf(LogFilter.ALL)
+    private var filterPackage by mutableStateOf<String?>(null)
+    private var filterUserId by mutableStateOf(UserHandle.myUserId())
     private var showAllSystemApps by mutableStateOf(false)
     private var menuExpanded by mutableStateOf(false)
     private var showAboutDialog by mutableStateOf(false)
@@ -147,6 +155,13 @@ class ClipboardLogActivity : ComponentActivity() {
     private val profileReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             loadedLogs = null
+            if (filterPackage != null &&
+                !ClipboardProfileHelper.isAccessibleUser(this@ClipboardLogActivity, filterUserId)
+            ) {
+                filterPackage = null
+                filterUserId = UserHandle.myUserId()
+                logFilter = LogFilter.ALL
+            }
             if (resumed) {
                 reregisterObservers()
                 refresh()
@@ -163,6 +178,19 @@ class ClipboardLogActivity : ComponentActivity() {
         logFilter = savedInstanceState?.getString("logFilter")
             ?.let { name -> LogFilter.entries.firstOrNull { it.name == name } }
             ?: LogFilter.ALL
+        if (savedInstanceState != null) {
+            val savedPkg = savedInstanceState.getString("filterPackage")?.takeIf { it.isNotBlank() }
+            val savedUid = savedInstanceState.getInt("filterUserId", UserHandle.myUserId())
+            if (savedPkg != null && ClipboardProfileHelper.isAccessibleUser(this, savedUid)) {
+                filterPackage = savedPkg
+                filterUserId = savedUid
+            } else {
+                filterPackage = null
+                filterUserId = UserHandle.myUserId()
+            }
+        } else {
+            parseFilterFromIntent(intent)
+        }
 
         setContent {
             AviumPermissionTheme {
@@ -170,6 +198,8 @@ class ClipboardLogActivity : ComponentActivity() {
                     loading = loading,
                     loaded = loadedLogs,
                     filter = logFilter,
+                    filterPackage = filterPackage,
+                    filterUserId = filterUserId,
                     showAllSystemApps = showAllSystemApps,
                     menuExpanded = menuExpanded,
                     showAboutDialog = showAboutDialog,
@@ -177,6 +207,10 @@ class ClipboardLogActivity : ComponentActivity() {
                     onBack = { finish() },
                     onFilterChange = { logFilter = it },
                     onClearFilter = { logFilter = LogFilter.ALL },
+                    onClearAppFilter = {
+                        filterPackage = null
+                        logFilter = LogFilter.ALL
+                    },
                     onOpenAppPermission = { pkg, userId -> openAppClipboardPermission(pkg, userId) },
                     onToggleMenu = { menuExpanded = it },
                     onToggleLogging = { enabled ->
@@ -215,9 +249,44 @@ class ClipboardLogActivity : ComponentActivity() {
         )
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val prevPkg = filterPackage
+        val prevUid = filterUserId
+        parseFilterFromIntent(intent)
+        if (filterPackage != prevPkg || filterUserId != prevUid) {
+            logFilter = LogFilter.ALL
+            if (resumed) refresh()
+        }
+    }
+
+    private fun parseFilterFromIntent(intent: Intent?) {
+        if (intent == null) return
+        val pkg = intent.getStringExtra(EXTRA_FILTER_PACKAGE)?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra(ClipboardAccessManager.EXTRA_PACKAGE_NAME)
+                ?.takeIf { it.isNotBlank() }
+            ?: return
+        val fallbackUid = intent.getIntExtra(
+            ClipboardAccessManager.EXTRA_USER_ID,
+            UserHandle.myUserId(),
+        )
+        val uid = intent.getIntExtra(EXTRA_FILTER_USER_ID, fallbackUid)
+        if (!ClipboardProfileHelper.isAccessibleUser(this, uid)) {
+            filterPackage = null
+            filterUserId = UserHandle.myUserId()
+            return
+        }
+        filterPackage = pkg
+        filterUserId = uid
+        ClipboardLiveNotificationReceiver.cancelAlertNotification(this, pkg, uid)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("showAllSystemApps", showAllSystemApps)
         outState.putString("logFilter", logFilter.name)
+        outState.putString("filterPackage", filterPackage)
+        outState.putInt("filterUserId", filterUserId)
         super.onSaveInstanceState(outState)
     }
 
@@ -236,6 +305,11 @@ class ClipboardLogActivity : ComponentActivity() {
             Context.RECEIVER_EXPORTED,
         )
         profileReceiverRegistered = true
+        if (filterPackage != null && !ClipboardProfileHelper.isAccessibleUser(this, filterUserId)) {
+            filterPackage = null
+            filterUserId = UserHandle.myUserId()
+            logFilter = LogFilter.ALL
+        }
         reregisterObservers()
         refresh()
     }
@@ -243,6 +317,7 @@ class ClipboardLogActivity : ComponentActivity() {
     override fun onPause() {
         resumed = false
         generation++
+        loadedLogs = null
         menuExpanded = false
         if (profileReceiverRegistered) {
             profileReceiverRegistered = false
@@ -309,22 +384,33 @@ class ClipboardLogActivity : ComponentActivity() {
         if (!resumed) return
         val revision = ++generation
         val appContext = applicationContext
+        val targetFilterPkg = filterPackage
+        val targetFilterUserId = filterUserId
         loading = true
         runOnWorker {
             val next = try {
-                loadLogs(appContext)
+                loadLogs(appContext, targetFilterPkg, targetFilterUserId)
             } catch (_: RuntimeException) {
                 null
             }
             mainHandler.post {
                 if (!resumed || revision != generation) return@post
+                if (next != null && !next.filterUserAccessible) {
+                    filterPackage = null
+                    filterUserId = UserHandle.myUserId()
+                    logFilter = LogFilter.ALL
+                }
                 loadedLogs = next
                 loading = false
             }
         }
     }
 
-    private fun loadLogs(context: Context): LoadedLogs {
+    private fun loadLogs(
+        context: Context,
+        targetFilterPkg: String?,
+        targetFilterUserId: Int,
+    ): LoadedLogs {
         val ownerId = ClipboardProfileHelper.ownerUserId(context)
         val profiles = ClipboardProfileHelper.activeProfiles(context)
         val manager = context.getSystemService(ClipboardAccessManager::class.java)
@@ -405,10 +491,38 @@ class ClipboardLogActivity : ComponentActivity() {
 
         entries.sortByDescending { it.timestampMs }
 
+        val filterUserAccessible = targetFilterPkg.isNullOrBlank() ||
+            profiles.any { it.userId == targetFilterUserId }
+        var filterAppLabel: String? = null
+        var filterAppManageable = false
+        if (!targetFilterPkg.isNullOrBlank() && filterUserAccessible) {
+            val filterUserContext = try {
+                if (targetFilterUserId == UserHandle.myUserId()) {
+                    context
+                } else {
+                    context.createContextAsUser(UserHandle.of(targetFilterUserId), 0)
+                }
+            } catch (_: RuntimeException) {
+                context
+            }
+            val (label, _, installed) = resolveAppInfo(filterUserContext.packageManager, targetFilterPkg)
+            val space = ClipboardProfileHelper.resolveSpaceLabel(context, targetFilterUserId)
+            filterAppLabel = if (space != null) "$label ($space)" else label
+            val exempt = try {
+                manager?.isCoreExemptPackage(targetFilterPkg, targetFilterUserId) == true
+            } catch (_: RuntimeException) {
+                true
+            }
+            filterAppManageable = installed && !exempt
+        }
+
         return LoadedLogs(
             entries = entries,
             managedSystemApps = managedSystemApps,
             loggingEnabled = loggingEnabled,
+            filterAppLabel = filterAppLabel,
+            filterAppManageable = filterAppManageable,
+            filterUserAccessible = filterUserAccessible,
         )
     }
 
@@ -519,6 +633,8 @@ class ClipboardLogActivity : ComponentActivity() {
         loading: Boolean,
         loaded: LoadedLogs?,
         filter: LogFilter,
+        filterPackage: String?,
+        filterUserId: Int,
         showAllSystemApps: Boolean,
         menuExpanded: Boolean,
         showAboutDialog: Boolean,
@@ -526,6 +642,7 @@ class ClipboardLogActivity : ComponentActivity() {
         onBack: () -> Unit,
         onFilterChange: (LogFilter) -> Unit,
         onClearFilter: () -> Unit,
+        onClearAppFilter: () -> Unit,
         onOpenAppPermission: (String, Int) -> Unit,
         onToggleMenu: (Boolean) -> Unit,
         onToggleLogging: (Boolean) -> Unit,
@@ -538,9 +655,16 @@ class ClipboardLogActivity : ComponentActivity() {
     ) {
         val view = LocalView.current
         val loggingEnabled = loaded?.loggingEnabled ?: true
-        val scopedEntries = remember(loaded, showAllSystemApps) {
+        val activeFilterPkg = filterPackage?.takeIf { it.isNotBlank() }
+        val filterDisplayLabel = loaded?.filterAppLabel ?: activeFilterPkg.orEmpty()
+        val filterManageable = activeFilterPkg != null && (loaded?.filterAppManageable == true)
+        val scopedEntries = remember(loaded, showAllSystemApps, activeFilterPkg, filterUserId) {
             val data = loaded ?: return@remember emptyList()
-            if (showAllSystemApps) {
+            if (activeFilterPkg != null) {
+                data.entries.filter { entry ->
+                    entry.packageName == activeFilterPkg && entry.userId == filterUserId
+                }
+            } else if (showAllSystemApps) {
                 data.entries
             } else {
                 data.entries.filter { entry ->
@@ -564,6 +688,16 @@ class ClipboardLogActivity : ComponentActivity() {
             title = stringResource(R.string.clipboard_log_title),
             onBack = onBack,
             actions = {
+                if (activeFilterPkg != null && filterManageable) {
+                    IconButton(onClick = { onOpenAppPermission(activeFilterPkg, filterUserId) }) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(
+                                R.string.clipboard_notif_action_manage_permission,
+                            ),
+                        )
+                    }
+                }
                 Box {
                     IconButton(onClick = { onToggleMenu(true) }) {
                         Icon(
@@ -654,6 +788,67 @@ class ClipboardLogActivity : ComponentActivity() {
                     }
                 }
 
+                if (activeFilterPkg != null) {
+                    item(key = "app_filter_banner") {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.clipboard_log_app_filter_banner,
+                                        filterDisplayLabel,
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TextButton(
+                                        onClick = onClearAppFilter,
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ),
+                                    ) {
+                                        Text(stringResource(R.string.clipboard_log_view_all))
+                                    }
+                                    if (filterManageable) {
+                                        FilledTonalButton(
+                                            onClick = {
+                                                onOpenAppPermission(activeFilterPkg, filterUserId)
+                                            },
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            ),
+                                        ) {
+                                            Text(
+                                                stringResource(
+                                                    R.string.clipboard_notif_action_manage_permission,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (scopedEntries.isNotEmpty()) {
                     item(key = "log_filter_chips") {
                         val chipOptions = listOf(
@@ -715,21 +910,29 @@ class ClipboardLogActivity : ComponentActivity() {
                     }
                 } else if (visibleEntries.isEmpty()) {
                     item(key = "empty") {
-                        val isFiltered = filter != LogFilter.ALL && scopedEntries.isNotEmpty()
+                        val isTypeFiltered = filter != LogFilter.ALL && scopedEntries.isNotEmpty()
+                        val isAppFilteredEmpty = activeFilterPkg != null && scopedEntries.isEmpty()
                         SettingsCardGroup {
                             SettingsPreferenceItem(
-                                title = stringResource(
-                                    if (isFiltered) {
-                                        R.string.clipboard_log_filtered_empty
-                                    } else {
-                                        R.string.clipboard_log_empty
-                                    },
-                                ),
+                                title = when {
+                                    isTypeFiltered -> stringResource(R.string.clipboard_log_filtered_empty)
+                                    isAppFilteredEmpty -> stringResource(
+                                        R.string.clipboard_log_app_empty,
+                                        filterDisplayLabel,
+                                    )
+                                    else -> stringResource(R.string.clipboard_log_empty)
+                                },
                                 position = SettingsCardPosition.Single,
-                                trailing = if (isFiltered) {
+                                trailing = if (isTypeFiltered) {
                                     {
                                         TextButton(onClick = onClearFilter) {
                                             Text(stringResource(R.string.clipboard_filter_clear))
+                                        }
+                                    }
+                                } else if (isAppFilteredEmpty) {
+                                    {
+                                        TextButton(onClick = onClearAppFilter) {
+                                            Text(stringResource(R.string.clipboard_log_view_all))
                                         }
                                     }
                                 } else {
@@ -930,5 +1133,10 @@ class ClipboardLogActivity : ComponentActivity() {
                 },
             )
         }
+    }
+
+    companion object {
+        const val EXTRA_FILTER_PACKAGE = "org.avium.permission.extra.FILTER_PACKAGE"
+        const val EXTRA_FILTER_USER_ID = "org.avium.permission.extra.FILTER_USER_ID"
     }
 }
