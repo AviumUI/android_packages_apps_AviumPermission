@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Avium Permission</string>
+    <string name="app_name">Avium 权限管理</string>
     <string name="sensor_permissions_title">传感器权限</string>
     <string name="sensor_permissions_summary">管理应用传感器拦截与已安装应用的传感器访问权限</string>
     <string name="sensor_block_section_title">传感器拦截控制</string>
