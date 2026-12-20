@@ -159,7 +159,14 @@ class AppClipboardPermissionActivity : ComponentActivity() {
                         startActivity(Intent(this, ClipboardManagementActivity::class.java))
                     },
                     onOpenLogs = {
-                        startActivity(Intent(this, ClipboardLogActivity::class.java))
+                        startActivity(
+                            Intent(this, ClipboardLogActivity::class.java).apply {
+                                if (targetPackage.isNotBlank()) {
+                                    putExtra(ClipboardLogActivity.EXTRA_FILTER_PACKAGE, targetPackage)
+                                    putExtra(ClipboardLogActivity.EXTRA_FILTER_USER_ID, targetUserId)
+                                }
+                            },
+                        )
                     },
                 )
             }
@@ -249,6 +256,7 @@ class AppClipboardPermissionActivity : ComponentActivity() {
         targetPackage = pkg
         targetUserId = userId
         targetOp = resolvedOp
+        ClipboardLiveNotificationReceiver.cancelAlertNotification(this, pkg, userId)
         return true
     }
 
