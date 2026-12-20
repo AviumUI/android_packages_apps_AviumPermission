@@ -150,14 +150,16 @@ class ExtraPermissionStateProvider : ContentProvider() {
         }
     }
 
-    private fun handleManagerState(context: Context, key: String?): Bundle? {
-        if (key != KEY_CLIPBOARD_MANAGER) {
-            return null
-        }
-        return Bundle().apply {
+    private fun handleManagerState(context: Context, key: String?): Bundle? = when (key) {
+        KEY_CLIPBOARD_MANAGER -> Bundle().apply {
             putBoolean(KEY_VISIBLE, true)
             putString(KEY_SUMMARY, context.getString(R.string.clipboard_summary))
         }
+        KEY_APP_LIST_MANAGER -> Bundle().apply {
+            putBoolean(KEY_VISIBLE, true)
+            putString(KEY_SUMMARY, context.getString(R.string.app_list_summary))
+        }
+        else -> null
     }
 
     private fun isAllowedMode(mode: Int): Boolean =
@@ -211,5 +213,6 @@ class ExtraPermissionStateProvider : ContentProvider() {
         private const val KEY_CLIPBOARD_READ = "avium_clipboard_read"
         private const val KEY_CLIPBOARD_WRITE = "avium_clipboard_write"
         private const val KEY_CLIPBOARD_MANAGER = "avium_clipboard_manager"
+        private const val KEY_APP_LIST_MANAGER = "avium_app_list_manager"
     }
 }
