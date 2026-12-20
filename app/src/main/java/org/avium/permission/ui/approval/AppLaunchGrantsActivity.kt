@@ -39,6 +39,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -722,27 +723,33 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            val p = pickerBackProgress.value
-                            val shiftSign = if (pickerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                            val scale = 1f - p * 0.06f
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 1f - p * 0.15f
-                            translationX = shiftSign * p * maxPickerShiftPx
-                        },
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
                 ) {
-                    AppSelectorScreen(
-                        config = selectorConfig,
-                        onAppPicked = { app ->
-                            if (isSourceStep) {
-                                onPickAddRuleSource(app)
-                            } else {
-                                onPickAddRuleTarget(app)
-                            }
-                        },
-                        onClose = onBackAddRuleStep,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = pickerBackProgress.value
+                                val shiftSign = if (pickerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                                val scale = 1f - p * 0.06f
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 1f - p * 0.15f
+                                translationX = shiftSign * p * maxPickerShiftPx
+                            },
+                    ) {
+                        AppSelectorScreen(
+                            config = selectorConfig,
+                            onAppPicked = { app ->
+                                if (isSourceStep) {
+                                    onPickAddRuleSource(app)
+                                } else {
+                                    onPickAddRuleTarget(app)
+                                }
+                            },
+                            onClose = onBackAddRuleStep,
+                        )
+                    }
                 }
             } else {
                 PermissionSettingsScaffold(
