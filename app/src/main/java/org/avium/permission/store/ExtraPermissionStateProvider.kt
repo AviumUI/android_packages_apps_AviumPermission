@@ -22,6 +22,7 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
+import org.avium.app.AppListAccessManager
 import org.avium.app.ClipboardAccessManager
 import org.avium.permission.R
 import org.avium.permission.ui.clipboard.ClipboardProfileHelper
@@ -158,14 +159,29 @@ class ExtraPermissionStateProvider : ContentProvider() {
         }
     }
 
-    private fun handleManagerState(context: Context, key: String?): Bundle? {
-        if (key != KEY_CLIPBOARD_MANAGER) {
-            return null
-        }
-        return Bundle().apply {
+    private fun handleManagerState(context: Context, key: String?): Bundle? = when (key) {
+        KEY_CLIPBOARD_MANAGER -> Bundle().apply {
             putBoolean(KEY_VISIBLE, true)
             putString(KEY_SUMMARY, context.getString(R.string.clipboard_summary))
         }
+        KEY_APP_LIST_MANAGER -> {
+            val manager = context.getSystemService(AppListAccessManager::class.java)
+            val enabled = try {
+                manager?.isEnabled() ?: true
+            } catch (_: RuntimeException) {
+                true
+            }
+            Bundle().apply {
+                putBoolean(KEY_VISIBLE, true)
+                putString(
+                    KEY_SUMMARY,
+                    context.getString(
+                        if (enabled) R.string.app_list_summary else R.string.app_list_summary_disabled,
+                    ),
+                )
+            }
+        }
+        else -> null
     }
 
     private fun isAllowedMode(mode: Int): Boolean =
@@ -219,5 +235,6 @@ class ExtraPermissionStateProvider : ContentProvider() {
         private const val KEY_CLIPBOARD_READ = "avium_clipboard_read"
         private const val KEY_CLIPBOARD_WRITE = "avium_clipboard_write"
         private const val KEY_CLIPBOARD_MANAGER = "avium_clipboard_manager"
+        private const val KEY_APP_LIST_MANAGER = "avium_app_list_manager"
     }
 }

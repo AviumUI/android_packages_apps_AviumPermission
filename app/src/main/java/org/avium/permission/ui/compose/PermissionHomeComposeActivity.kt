@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.avium.permission.R
+import org.avium.permission.ui.applist.AppListManagementActivity
 import org.avium.permission.ui.approval.AppLaunchGrantsActivity
 import org.avium.permission.ui.clipboard.ClipboardManagementActivity
 import org.avium.permission.ui.sensor.SensorPermissionsActivity
@@ -57,24 +58,31 @@ internal fun PermissionHomeScreen(open: (Class<out Activity>) -> Unit) {
             item(key = "home_entries") {
                 SettingsCardGroup {
                     SettingsPreferenceItem(
+                        title = stringResource(R.string.app_list_title),
+                        summary = stringResource(R.string.app_list_summary),
+                        position = SettingsCardPosition.First,
+                        onClick = { open(AppListManagementActivity::class.java) },
+                        trailing = { SettingsChevronIcon() },
+                    )
+                    SettingsPreferenceItem(
+                        title = stringResource(R.string.clipboard_title),
+                        summary = stringResource(R.string.clipboard_summary),
+                        position = SettingsCardPosition.Middle,
+                        onClick = { open(ClipboardManagementActivity::class.java) },
+                        trailing = { SettingsChevronIcon() },
+                    )
+                    SettingsPreferenceItem(
                         title = stringResource(R.string.launch_grants_title),
                         summary = stringResource(R.string.launch_grants_summary),
-                        position = SettingsCardPosition.First,
+                        position = SettingsCardPosition.Middle,
                         onClick = { open(AppLaunchGrantsActivity::class.java) },
                         trailing = { SettingsChevronIcon() },
                     )
                     SettingsPreferenceItem(
                         title = stringResource(R.string.sensor_permissions_title),
                         summary = stringResource(R.string.sensor_permissions_summary),
-                        position = SettingsCardPosition.Middle,
-                        onClick = { open(SensorPermissionsActivity::class.java) },
-                        trailing = { SettingsChevronIcon() },
-                    )
-                    SettingsPreferenceItem(
-                        title = stringResource(R.string.clipboard_title),
-                        summary = stringResource(R.string.clipboard_summary),
                         position = SettingsCardPosition.Last,
-                        onClick = { open(ClipboardManagementActivity::class.java) },
+                        onClick = { open(SensorPermissionsActivity::class.java) },
                         trailing = { SettingsChevronIcon() },
                     )
                 }
