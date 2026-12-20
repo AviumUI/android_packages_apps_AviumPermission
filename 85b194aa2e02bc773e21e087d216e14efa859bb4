@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "34854829_e01d4788",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLiveNotificationReceiver.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 136,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:40:18Z",
+      "side": 1,
+      "message": "通知标题与正文直接包含应用真实名称和空间标签（`resolveDisplayAppName`），设置 `Notification.VISIBILITY_PUBLIC` 会在锁屏状态下明文暴露隐私空间应用身份；同时进入 `showAlertNotification()` 前也应校验 `userId` 是否在当前已解锁可访问的 `activeProfiles` 内（并配合 `#1464` 将 Receiver 改为 `exported\u003d\"false\"`）。建议改用 `Notification.VISIBILITY_PRIVATE`。",
+      "revId": "85b194aa2e02bc773e21e087d216e14efa859bb4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "bce1223b_598eb113",
+        "filename": "app/src/main/java/org/avium/permission/ui/clipboard/ClipboardLogActivity.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 464,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:40:18Z",
+      "side": 1,
+      "message": "未校验 `targetFilterUserId` 是否在上方 `profiles \u003d ClipboardProfileHelper.activeProfiles(context)`（当前已解锁且非静默可访问的用户集合）内。由于 `ClipboardLogActivity` 为 `android:exported\u003d\"true\"` 且无权限保护，任意三方应用均可传入已锁定 Private Space 的 `EXTRA_FILTER_PACKAGE` / `EXTRA_FILTER_USER_ID`（或用户锁定隐私空间后点击历史通知），此处会无条件 `createContextAsUser(targetFilterUserId)` 解析应用名并依据 `installed \u0026\u0026 !exempt` 展示“管理权限”按钮，从而泄露已锁定隐私空间中是否安装某应用及其名称。请仅在 `profiles.any { it.userId \u003d\u003d targetFilterUserId }` 时执行解析，否则清空筛选条件或拒绝解析。",
+      "revId": "85b194aa2e02bc773e21e087d216e14efa859bb4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
