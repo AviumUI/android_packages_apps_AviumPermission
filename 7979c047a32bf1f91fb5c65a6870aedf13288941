@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8d473dd2_d87d5ae2",
+        "filename": "app/src/main/java/org/avium/permission/ui/applist/AppListLogActivity.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 164,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:38:16Z",
+      "side": 1,
+      "message": "onPause() 注销了 profileReceiver 但未清空 loadedLogs。若 Private Space 在后台被锁定，profileReceiver 无法触发，切回页面时已锁定的隐私空间访问日志会在异步 refresh() 完成前继续展示。建议在 onPause()（或 onStop()）中将 loadedLogs 置为 null。",
+      "revId": "7979c047a32bf1f91fb5c65a6870aedf13288941",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "27301c83_452ecda4",
+        "filename": "app/src/main/java/org/avium/permission/ui/applist/AppListManagementActivity.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 243,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:38:16Z",
+      "side": 1,
+      "message": "onPause() 注销了 profileReceiver，但未清空 loadedState 与 selectedApp。若在后台锁定 Private Space，profileReceiver 不会收到广播；切回界面时不仅会在异步 refresh() 完成前暴露已锁定的隐私空间应用，且此前打开的 selectedApp 弹窗（含隐私空间应用名、包名、lastAttemptApi）即使在 refresh() 完成后也不会关闭，并可继续对该锁定空间调用 setPolicy()。建议在 onPause()（或 onStop()）中重置 loadedState \u003d null 与 selectedApp \u003d null（参考 #500675 的 AppLaunchLogActivity.onStop()），并在 refresh() 回写 loadedState 时若 selectedApp 已不在新列表中则清空之。",
+      "revId": "7979c047a32bf1f91fb5c65a6870aedf13288941",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
