@@ -203,21 +203,17 @@
     <string name="clipboard_log_op_read">读取剪贴板</string>
     <string name="clipboard_log_op_write">写入剪贴板</string>
 
-    <string name="clipboard_live_notif_channel_name">剪贴板权限提醒</string>
-    <string name="clipboard_live_notif_channel_desc">应用多次申请剪贴板权限且未选择时发送实况通知</string>
-    <string name="clipboard_live_notif_title_read">读取剪贴板权限</string>
-    <string name="clipboard_live_notif_title_write">写入剪贴板权限</string>
-    <string name="clipboard_live_notif_chip_read">已拒绝读取</string>
-    <string name="clipboard_live_notif_chip_write">已拒绝写入</string>
-    <string name="clipboard_live_notif_body_read">系统已拒绝 %1$s 的多次读取剪贴板请求</string>
-    <string name="clipboard_live_notif_body_write">系统已拒绝 %1$s 的多次写入剪贴板请求</string>
-    <string name="clipboard_live_action_keep_denied">维持拒绝状态</string>
-    <string name="clipboard_live_action_allow_foreground">仅使用时允许</string>
-    <string name="clipboard_live_action_allow_temporary">允许一定时间</string>
-    <string name="clipboard_live_applied_foreground_read">已允许 %1$s 仅在使用时读取剪贴板</string>
-    <string name="clipboard_live_applied_foreground_write">已允许 %1$s 仅在使用时写入剪贴板</string>
-    <string name="clipboard_live_applied_temp_read">已允许 %1$s 读取剪贴板（%2$d 分钟）</string>
-    <string name="clipboard_live_applied_temp_write">已允许 %1$s 写入剪贴板（%2$d 分钟）</string>
+    <string name="clipboard_notif_channel_name">剪贴板提示</string>
+    <string name="clipboard_notif_channel_desc">应用多次申请剪贴板权限且未选择时发送剪贴板提示</string>
+    <string name="clipboard_notif_title_read">已阻止 %1$s 读取剪贴板</string>
+    <string name="clipboard_notif_title_write">已阻止 %1$s 写入剪贴板</string>
+    <string name="clipboard_notif_body_read">系统已拒绝 %1$s 的多次读取剪贴板请求。点按查看使用日志或管理权限。</string>
+    <string name="clipboard_notif_body_write">系统已拒绝 %1$s 的多次写入剪贴板请求。点按查看使用日志或管理权限。</string>
+    <string name="clipboard_notif_action_view_logs">查看日志</string>
+    <string name="clipboard_notif_action_manage_permission">管理权限</string>
+    <string name="clipboard_log_app_filter_banner">仅显示 %1$s 的记录</string>
+    <string name="clipboard_log_view_all">查看全部</string>
+    <string name="clipboard_log_app_empty">暂无 %1$s 的剪贴板操作记录</string>
 
     <string name="app_list_title">读取应用列表管理</string>
     <string name="app_list_summary">管理第三方应用读取已安装应用列表，默认隐藏系统与 Lineage 组件</string>
