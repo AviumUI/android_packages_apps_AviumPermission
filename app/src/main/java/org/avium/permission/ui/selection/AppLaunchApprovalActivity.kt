@@ -110,6 +110,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.avium.permission.R
 import org.avium.permission.store.PermissionPromptControlConfig
+import org.avium.permission.store.LaunchGrantProviderClient
+import org.avium.permission.ui.clipboard.ClipboardProfileHelper
 import org.avium.permission.ui.approval.LaunchGrantText
 import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
@@ -154,7 +156,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         if (!isFinishing && !isDestroyed) {
             if (::request.isInitialized) request.result = null
             Toast.makeText(this, R.string.app_launch_expired, Toast.LENGTH_LONG).show()
-            if (!replied) respond(-1, ACTION_DENY, animateExit = false) else finishApproval()
+            if (!replied) respond(-1, ACTION_DENY, animateExit = false, dismissed = true) else finishApproval()
         }
         return true
     }
@@ -169,7 +171,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             if (user.identifier == selectedUser ||
                 (selectedUser == null && candidates.contains(user.identifier))
             ) {
-                respond(-1, ACTION_DENY, animateExit = false)
+                respond(-1, ACTION_DENY, animateExit = false, dismissed = true)
             }
         }
     }
@@ -217,7 +219,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         mainHandler.removeCallbacks(finishCallback)
         unregisterReceiver(availabilityReceiver)
         if (request.activity === this) request.activity = null
-        if (!isChangingConfigurations && !replied) respond(-1, ACTION_DENY, animateExit = false)
+        if (!isChangingConfigurations && !replied) respond(-1, ACTION_DENY, animateExit = false, dismissed = true)
         super.onStop()
     }
 
@@ -432,11 +434,17 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         }
     }
 
-    private fun respond(choice: Int, action: Int, animateExit: Boolean = false) {
+    private fun respond(
+        choice: Int,
+        action: Int,
+        animateExit: Boolean = false,
+        dismissed: Boolean = false,
+    ) {
         if (!::request.isInitialized || replied ||
             (action != ACTION_DENY && expireRequestIfNeeded())
         ) return
         request.replied = true
+        logDecisionAsync(choice, action, dismissed)
         // Capture only retained state. A callback must never launch through a destroyed Activity.
         val pending = request
         pending.reply?.sendResult(
@@ -463,6 +471,49 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 finishApproval()
             }
         }
+    }
+
+    private fun logDecisionAsync(choice: Int, action: Int, dismissed: Boolean) {
+        val decision = when (action) {
+            ACTION_ALLOW_ONCE -> "allow_once"
+            ACTION_ALLOW_ALWAYS -> "allow_always"
+            ACTION_ALWAYS_DENY -> "deny_always"
+            else -> if (dismissed) "dismiss" else "deny_once"
+        }
+        val callerPkg = intent.getStringExtra("sourcePackage").orEmpty()
+        val callerUser = intent.getIntExtra("sourceUser", UserHandle.myUserId())
+        val targetPackages = intent.getStringArrayExtra("targetPackages")
+        val targetPkg = (if (choice >= 0) targetPackages?.getOrNull(choice) else targetPackages?.firstOrNull())
+            ?: intent.getStringExtra("targetPackage").orEmpty()
+        val spaceUserIds = intent.getIntArrayExtra("spaceUserIds")
+        val targetUser = (if (choice >= 0) spaceUserIds?.getOrNull(choice) else spaceUserIds?.firstOrNull())
+            ?: callerUser
+        val targetAction = intent.getParcelableExtra("targetIntent", Intent::class.java)?.action
+            ?: intent.getStringExtra("targetAction")
+            ?: intent.getStringExtra("grantScope")?.let { raw ->
+                try {
+                    JSONObject(raw).optString("action", "")
+                } catch (_: JSONException) {
+                    ""
+                }
+            }.orEmpty()
+        val appContext = applicationContext
+        val timestamp = System.currentTimeMillis()
+        Thread {
+            val ownerId = ClipboardProfileHelper.ownerUserId(appContext)
+            LaunchGrantProviderClient.logEvent(
+                context = appContext,
+                userId = ownerId,
+                callerPackage = callerPkg,
+                callerUserId = callerUser,
+                targetPackage = targetPkg,
+                targetUserId = targetUser,
+                decision = decision,
+                source = "dialog",
+                action = targetAction,
+                timestamp = timestamp,
+            )
+        }.start()
     }
 
     private fun deliverResponse() {
@@ -516,7 +567,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
     override fun onDestroy() {
         mainHandler.removeCallbacks(expiryCallback)
         mainHandler.removeCallbacks(finishCallback)
-        if (!isChangingConfigurations && !replied) respond(-1, ACTION_DENY, animateExit = false)
+        if (!isChangingConfigurations && !replied) respond(-1, ACTION_DENY, animateExit = false, dismissed = true)
         if (::request.isInitialized && request.activity === this) request.activity = null
         super.onDestroy()
     }

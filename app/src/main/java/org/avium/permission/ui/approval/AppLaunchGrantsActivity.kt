@@ -109,6 +109,9 @@ import org.avium.permission.ui.compose.AviumPermissionTheme
 import org.avium.permission.ui.compose.DrawableImage
 import org.avium.permission.ui.compose.HideNonSystemOverlaysInDialog
 import org.avium.permission.ui.compose.PermissionSettingsScaffold
+import org.avium.permission.ui.clipboard.ClipboardProfileHelper
+import org.avium.permission.ui.compose.SettingsCardGroup
+import org.avium.permission.ui.compose.SettingsChevronIcon
 import org.avium.permission.ui.compose.SettingsCardPosition
 import org.avium.permission.ui.compose.SettingsLoadingIndicator
 import org.avium.permission.ui.compose.SettingsPreferenceItem
@@ -157,6 +160,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     private var owner = 0
 
     private var interceptionEnabled by mutableStateOf(true)
+    private var loggingEnabled by mutableStateOf(true)
+    private var logCount by mutableIntStateOf(0)
     private var query by mutableStateOf("")
     private var policyFilter by mutableStateOf(FILTER_ALL)
     private var loaded by mutableStateOf(false)
@@ -206,6 +211,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
             AviumPermissionTheme {
                 AppLaunchGrantsScreen(
                     interceptionEnabled = interceptionEnabled,
+                    loggingEnabled = loggingEnabled,
+                    logCount = logCount,
                     loaded = loaded,
                     rows = rows,
                     query = query,
@@ -220,6 +227,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                     addRulePolicy = addRulePolicy,
                     onBack = { finish() },
                     onToggleInterception = { enabled -> updateInterceptionEnabled(enabled) },
+                    onToggleLogging = { enabled -> updateLoggingEnabled(enabled) },
+                    onOpenLogs = { startActivity(Intent(this, AppLaunchLogActivity::class.java)) },
                     onQueryChange = { query = it },
                     onOpenPolicyFilter = { showPolicyFilterDialog = true },
                     onDismissPolicyFilter = { showPolicyFilterDialog = false },
@@ -302,6 +311,12 @@ class AppLaunchGrantsActivity : ComponentActivity() {
             toggleObserver,
             owner,
         )
+        contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(LaunchGrantKey.SETTING_LOGGING_ENABLED),
+            false,
+            toggleObserver,
+            owner,
+        )
         registerReceiver(
             profiles,
             IntentFilter().apply {
@@ -356,6 +371,32 @@ class AppLaunchGrantsActivity : ComponentActivity() {
 
     private fun refreshToggle() {
         interceptionEnabled = LaunchGrantProviderClient.isInterceptionEnabled(applicationContext, owner)
+        loggingEnabled = LaunchGrantProviderClient.isLoggingEnabled(applicationContext, owner)
+    }
+
+    private fun updateLoggingEnabled(enabled: Boolean) {
+        val previous = loggingEnabled
+        loggingEnabled = enabled
+        val appContext = applicationContext
+        val activeProfiles = ClipboardProfileHelper.activeProfiles(appContext)
+        worker.execute {
+            var allSaved = true
+            for (profile in activeProfiles) {
+                if (!LaunchGrantProviderClient.setLoggingEnabled(appContext, profile.userId, enabled)) {
+                    allSaved = false
+                }
+            }
+            handler.post {
+                if (started && !allSaved) {
+                    loggingEnabled = previous
+                    Toast.makeText(
+                        appContext,
+                        R.string.launch_grants_toggle_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun updateInterceptionEnabled(enabled: Boolean) {
@@ -532,9 +573,17 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                 android.util.Log.w("AppLaunchGrants", "Unable to load authorization rules", e)
                 null
             }
+            val loadedLogCount = try {
+                ClipboardProfileHelper.activeProfiles(appContext).sumOf { profile ->
+                    LaunchGrantProviderClient.listLogs(appContext, profile.userId).size
+                }
+            } catch (_: Exception) {
+                0
+            }
             handler.post {
                 if (started && generation == revision) {
                     rows = loadedRows
+                    logCount = loadedLogCount
                     loaded = true
                 }
             }
@@ -572,6 +621,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
     @Composable
     private fun AppLaunchGrantsScreen(
         interceptionEnabled: Boolean,
+        loggingEnabled: Boolean,
+        logCount: Int,
         loaded: Boolean,
         rows: List<RowItem>?,
         query: String,
@@ -586,6 +637,8 @@ class AppLaunchGrantsActivity : ComponentActivity() {
         addRulePolicy: String,
         onBack: () -> Unit,
         onToggleInterception: (Boolean) -> Unit,
+        onToggleLogging: (Boolean) -> Unit,
+        onOpenLogs: () -> Unit,
         onQueryChange: (String) -> Unit,
         onOpenPolicyFilter: () -> Unit,
         onDismissPolicyFilter: () -> Unit,
@@ -736,13 +789,11 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                         .padding(padding),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                 ) {
-                    // Master switch card
+                    // Master controls card group: interception + logging + history
                     item(key = "master_toggle") {
-                        Box(
+                        SettingsCardGroup(
                             modifier = animateSettingsItem(
-                                Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .padding(bottom = 8.dp),
+                                Modifier.padding(bottom = 8.dp),
                             ),
                         ) {
                             SettingsSwitchItem(
@@ -756,7 +807,25 @@ class AppLaunchGrantsActivity : ComponentActivity() {
                                 ),
                                 checked = interceptionEnabled,
                                 onCheckedChange = onToggleInterception,
-                                position = SettingsCardPosition.Single,
+                                position = SettingsCardPosition.First,
+                            )
+                            SettingsSwitchItem(
+                                title = stringResource(R.string.launch_grants_logging_toggle),
+                                summary = stringResource(R.string.launch_grants_logging_summary),
+                                checked = loggingEnabled,
+                                onCheckedChange = onToggleLogging,
+                                position = SettingsCardPosition.Middle,
+                            )
+                            SettingsPreferenceItem(
+                                title = stringResource(R.string.launch_log_title),
+                                summary = if (logCount > 0) {
+                                    stringResource(R.string.launch_log_entry_summary_count, logCount)
+                                } else {
+                                    stringResource(R.string.launch_log_entry_summary_empty)
+                                },
+                                position = SettingsCardPosition.Last,
+                                onClick = onOpenLogs,
+                                trailing = { SettingsChevronIcon() },
                             )
                         }
                     }
