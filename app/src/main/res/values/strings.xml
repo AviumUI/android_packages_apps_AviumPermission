@@ -270,4 +270,33 @@
     <string name="app_list_log_enable_action">Turn on</string>
     <string name="app_list_log_returned_format">Returned %1$d / %2$d apps</string>
     <string name="app_list_log_detail_format">%1$s · %2$s · %3$s</string>
+
+    <string name="launch_grants_logging_toggle">Log app launch history</string>
+    <string name="launch_grants_logging_summary">Record cross-app launch decisions and rule matches</string>
+    <string name="launch_log_title">Launch history</string>
+    <string name="launch_log_entry_summary_empty">No app launch events recorded yet</string>
+    <string name="launch_log_entry_summary_count">%1$d recorded launch events</string>
+    <string name="launch_log_clear">Clear logs</string>
+    <string name="launch_log_clear_confirm_title">Clear launch history?</string>
+    <string name="launch_log_clear_confirm_message">All recorded app launch events will be permanently removed.</string>
+    <string name="launch_log_clear_action">Clear</string>
+    <string name="launch_log_cleared">Launch history cleared</string>
+    <string name="launch_log_clear_failed">Could not clear launch history</string>
+    <string name="launch_log_cancel">Cancel</string>
+    <string name="launch_log_disabled_banner">App launch history logging is turned off. New cross-app launches will not be recorded.</string>
+    <string name="launch_log_enable_action">Turn on</string>
+    <string name="launch_log_loading">Loading launch history…</string>
+    <string name="launch_log_empty">No app launch history recorded</string>
+    <string name="launch_log_filtered_empty">No records match the current filter</string>
+    <string name="launch_log_filter_all">All</string>
+    <string name="launch_log_filter_allowed">Allowed</string>
+    <string name="launch_log_filter_denied">Denied</string>
+    <string name="launch_log_filter_clear">Clear filter</string>
+    <string name="launch_log_decision_allow_once">Allow once</string>
+    <string name="launch_log_decision_allow_always">Always allow</string>
+    <string name="launch_log_decision_deny_once">Denied</string>
+    <string name="launch_log_decision_deny_always">Always deny</string>
+    <string name="launch_log_decision_auto_allow">Rule allowed</string>
+    <string name="launch_log_decision_auto_deny">Rule blocked</string>
+    <string name="launch_log_decision_dismiss">Dismissed</string>
 </resources>

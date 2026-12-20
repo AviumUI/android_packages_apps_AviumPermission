@@ -101,6 +101,17 @@ class LaunchGrantProvider : ContentProvider() {
                 val synced = syncMirror(app, db)
                 Bundle().apply { putBoolean("success", synced) }
             }
+            "logEvent" -> {
+                val success = logEvent(app, db, extras)
+                Bundle().apply { putBoolean("success", success) }
+            }
+            "listLogs" -> Bundle().apply {
+                putString("logs", listLogs(db).toString())
+            }
+            "clearLogs" -> {
+                val success = clearLogs(app, db)
+                Bundle().apply { putBoolean("success", success) }
+            }
             else -> Bundle()
         }
     }
@@ -277,11 +288,135 @@ class LaunchGrantProvider : ContentProvider() {
         }
     }
 
+    private fun isLoggingEnabled(app: Context): Boolean {
+        val identity = Binder.clearCallingIdentity()
+        return try {
+            Settings.Secure.getIntForUser(
+                app.contentResolver,
+                LaunchGrantKey.SETTING_LOGGING_ENABLED,
+                1,
+                UserHandle.myUserId(),
+            ) != 0
+        } catch (_: Exception) {
+            true
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
+    }
+
+    private fun logEvent(app: Context, db: SQLiteDatabase, extras: Bundle?): Boolean {
+        if (extras == null) return false
+        if (!isLoggingEnabled(app)) return true
+        val callerPkg = extras.getString("callerPackage").orEmpty()
+        val targetPkg = extras.getString("targetPackage").orEmpty()
+        if (callerPkg.isBlank() && targetPkg.isBlank()) return false
+        val callerUser = extras.getInt("callerUserId", UserHandle.myUserId())
+        val targetUser = extras.getInt("targetUserId", callerUser)
+        val decision = extras.getString("decision").orEmpty()
+        val source = extras.getString("source").orEmpty()
+        val action = extras.getString("action").orEmpty()
+        val rawTs = extras.getLong("timestamp", 0L)
+        val timestamp = if (rawTs > 0L) rawTs else System.currentTimeMillis()
+        return try {
+            db.beginTransaction()
+            try {
+                db.insert(
+                    "launch_logs",
+                    null,
+                    ContentValues().apply {
+                        put("timestamp", timestamp)
+                        put("caller_pkg", callerPkg)
+                        put("caller_user", callerUser)
+                        put("target_pkg", targetPkg)
+                        put("target_user", targetUser)
+                        put("decision", decision)
+                        put("source", source)
+                        put("action", action)
+                    },
+                )
+                db.execSQL(
+                    "DELETE FROM launch_logs WHERE id NOT IN (" +
+                        "SELECT id FROM launch_logs ORDER BY timestamp DESC, id DESC LIMIT $MAX_LOG_ROWS)",
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            val token = Binder.clearCallingIdentity()
+            try {
+                app.contentResolver.notifyChange(LOGS_URI, null)
+            } finally {
+                Binder.restoreCallingIdentity(token)
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to log launch event", e)
+            false
+        }
+    }
+
+    private fun listLogs(db: SQLiteDatabase): JSONArray {
+        val array = JSONArray()
+        db.query(
+            "launch_logs",
+            arrayOf(
+                "id",
+                "timestamp",
+                "caller_pkg",
+                "caller_user",
+                "target_pkg",
+                "target_user",
+                "decision",
+                "source",
+                "action",
+            ),
+            null,
+            null,
+            null,
+            null,
+            "timestamp DESC, id DESC",
+            MAX_LOG_ROWS.toString(),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                array.put(
+                    JSONObject().apply {
+                        put("id", cursor.getLong(0))
+                        put("timestamp", cursor.getLong(1))
+                        put("callerPackage", cursor.getString(2))
+                        put("callerUserId", cursor.getInt(3))
+                        put("targetPackage", cursor.getString(4))
+                        put("targetUserId", cursor.getInt(5))
+                        put("decision", cursor.getString(6))
+                        put("source", cursor.getString(7))
+                        put("action", cursor.getString(8))
+                    },
+                )
+            }
+        }
+        return array
+    }
+
+    private fun clearLogs(app: Context, db: SQLiteDatabase): Boolean {
+        return try {
+            db.delete("launch_logs", null, null)
+            val token = Binder.clearCallingIdentity()
+            try {
+                app.contentResolver.notifyChange(LOGS_URI, null)
+            } finally {
+                Binder.restoreCallingIdentity(token)
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to clear launch logs", e)
+            false
+        }
+    }
+
     private inner class GrantDatabase(private val appContext: Context) : SQLiteOpenHelper(
         appContext,
         "launch_grants.db",
         null,
-        1,
+        2,
     ) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
@@ -290,8 +425,27 @@ class LaunchGrantProvider : ContentProvider() {
                     "record TEXT NOT NULL, " +
                     "created_at INTEGER NOT NULL)"
             )
+            createLaunchLogsTable(db)
             migrateSettingsGrants(db)
             syncMirror(appContext, db)
+        }
+
+        private fun createLaunchLogsTable(db: SQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS launch_logs (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                    "timestamp INTEGER NOT NULL, " +
+                    "caller_pkg TEXT NOT NULL, " +
+                    "caller_user INTEGER NOT NULL, " +
+                    "target_pkg TEXT NOT NULL, " +
+                    "target_user INTEGER NOT NULL, " +
+                    "decision TEXT NOT NULL, " +
+                    "source TEXT NOT NULL, " +
+                    "action TEXT NOT NULL)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_launch_logs_ts ON launch_logs(timestamp DESC)"
+            )
         }
 
         override fun onOpen(db: SQLiteDatabase) {
@@ -313,7 +467,11 @@ class LaunchGrantProvider : ContentProvider() {
             }
         }
 
-        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+            if (oldVersion < 2) {
+                createLaunchLogsTable(db)
+            }
+        }
 
         private fun migrateSettingsGrants(db: SQLiteDatabase) {
             val identity = Binder.clearCallingIdentity()
@@ -377,6 +535,8 @@ class LaunchGrantProvider : ContentProvider() {
 
     companion object {
         private const val TAG = "LaunchGrantProvider"
+        private const val MAX_LOG_ROWS = 500
         val PROVIDER_URI: Uri = Uri.parse("content://org.avium.permission.launchgrants")
+        val LOGS_URI: Uri = Uri.withAppendedPath(PROVIDER_URI, "logs")
     }
 }

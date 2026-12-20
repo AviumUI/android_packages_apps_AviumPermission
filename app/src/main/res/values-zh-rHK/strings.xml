@@ -271,4 +271,33 @@
     <string name="app_list_log_enable_action">重新開啟</string>
     <string name="app_list_log_returned_format">傳回 %1$d / %2$d 個應用程式</string>
     <string name="app_list_log_detail_format">%1$s · %2$s · %3$s</string>
+
+    <string name="launch_grants_logging_toggle">記錄應用程式跳轉歷史</string>
+    <string name="launch_grants_logging_summary">記錄應用程式間跳轉的彈窗決策及已儲存規則的自動處理結果</string>
+    <string name="launch_log_title">跳轉記錄</string>
+    <string name="launch_log_entry_summary_empty">暫無應用程式跳轉記錄</string>
+    <string name="launch_log_entry_summary_count">已記錄 %1$d 條跳轉記錄</string>
+    <string name="launch_log_clear">清除記錄</string>
+    <string name="launch_log_clear_confirm_title">清除跳轉記錄？</string>
+    <string name="launch_log_clear_confirm_message">將永久刪除所有已儲存的應用程式跳轉歷史記錄。</string>
+    <string name="launch_log_clear_action">清除</string>
+    <string name="launch_log_cleared">已清除跳轉記錄</string>
+    <string name="launch_log_clear_failed">無法清除跳轉記錄</string>
+    <string name="launch_log_cancel">取消</string>
+    <string name="launch_log_disabled_banner">應用程式跳轉記錄已關閉，新的應用程式跳轉將不會被記錄。</string>
+    <string name="launch_log_enable_action">重新開啟</string>
+    <string name="launch_log_loading">正在載入跳轉記錄…</string>
+    <string name="launch_log_empty">暫無應用程式跳轉記錄</string>
+    <string name="launch_log_filtered_empty">目前篩選條件下沒有記錄</string>
+    <string name="launch_log_filter_all">全部</string>
+    <string name="launch_log_filter_allowed">已允許</string>
+    <string name="launch_log_filter_denied">已拒絕</string>
+    <string name="launch_log_filter_clear">清除篩選</string>
+    <string name="launch_log_decision_allow_once">允許一次</string>
+    <string name="launch_log_decision_allow_always">一律允許</string>
+    <string name="launch_log_decision_deny_once">拒絕</string>
+    <string name="launch_log_decision_deny_always">一律拒絕</string>
+    <string name="launch_log_decision_auto_allow">規則放行</string>
+    <string name="launch_log_decision_auto_deny">規則攔截</string>
+    <string name="launch_log_decision_dismiss">已取消</string>
 </resources>
