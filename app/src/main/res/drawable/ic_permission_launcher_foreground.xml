@@ -2,9 +2,22 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer crisp white shield -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M24,31.3Q24.7,31.3 25.2,30.8Q25.7,30.3 25.7,29.6Q25.7,28.9 25.2,28.4Q24.7,27.9 24,27.9Q23.3,27.9 22.8,28.4Q22.3,28.9 22.3,29.6Q22.3,30.3 22.8,30.8Q23.3,31.3 24,31.3ZM22.5,24.6H25.5V14.25H22.5ZM24,43.95Q17,42.2 12.5,35.825Q8,29.45 8,21.85V9.95L24,3.95L40,9.95V21.85Q40,29.45 35.5,35.825Q31,42.2 24,43.95ZM24,40.85Q29.75,38.95 33.375,33.675Q37,28.4 37,21.85V12.05L24,7.15L11,12.05V21.85Q11,28.4 14.625,33.675Q18.25,38.95 24,40.85Z" />
+        android:pathData="M54,28L74,35.5C75.2,36 76,37.1 76,38.4V52.5C76,65.5 66.8,74.8 55.2,79.6C54.4,79.9 53.6,79.9 52.8,79.6C41.2,74.8 32,65.5 32,52.5V38.4C32,37.1 32.8,36 34,35.5Z" />
+    <!-- Subtle soft mint inner shield layer -->
+    <path
+        android:fillColor="#FFB2DFDB"
+        android:pathData="M54,33.5L69.8,39.5C70.5,39.8 71,40.4 71,41.2V52.2C71,62.2 63.9,69.6 54,73.9C44.1,69.6 37,62.2 37,52.2V41.2C37,40.4 37.5,39.8 38.2,39.5Z" />
+    <!-- Crisp white core pill -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,37.5L66.5,42.3V52C66.5,59.7 61.1,65.5 54,68.8C46.9,65.5 41.5,59.7 41.5,52V42.3Z" />
+    <!-- Deep teal checkmark core -->
+    <path
+        android:fillColor="#FF0D6E6B"
+        android:pathData="M51.4,60.8L44.2,53.6L47.3,50.5L51.4,54.6L60.9,45.1L64,48.2Z" />
 </vector>

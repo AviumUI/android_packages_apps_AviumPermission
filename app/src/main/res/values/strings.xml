@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Avium Permission</string>
+    <string name="app_name">Avium Permissions</string>
     <string name="sensor_permissions_title">Sensor permissions</string>
     <string name="sensor_permissions_summary">Manage sensor blocking and sensor access granted to apps</string>
     <string name="sensor_block_section_title">Sensor blocking</string>
